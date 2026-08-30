@@ -1,69 +1,38 @@
 import Image from "next/image";
+import Services from "./components/Services";
+import BeforeAfter from "./components/BeforeAfter";
+import Suggestion from "./components/Suggestion";
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <>
+      <section className="flex flex-col md:flex-row">
+
+        <div className="relative min-h-[60vw] md:min-h-[70vh] md:w-1/2">
+          <Image src="/capa-hq.webp" alt="Cílios e sobrancelhas feitos no Studio Flávia Viana" fill priority unoptimized sizes="(min-width: 768px) 50vw, 100vw" className="object-cover object-center" />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div
+          className="flex flex-col justify-center gap-6 px-6 py-16 text-[#FFF6F0] md:w-1/2 md:px-12"
+          style={{
+            backgroundImage:
+              "radial-gradient(90% 70% at 100% 0%, rgba(233,197,152,0.6) 0%, rgba(233,197,152,0) 58%), linear-gradient(145deg, #BE7B5E 0%, #A05F3F 45%, #6E3E28 100%)",
+          }}
+        >
+          <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#FFF6F0]/80">Estética facial</span>
+
+          <h1 className="font-serif text-3xl font-light leading-tight md:text-5xl">A sua melhor versão começa no reflexo do espelho.</h1>
+
+          <p className="max-w-md text-lg font-light text-[#FFF6F0]/90">Cílios, sobrancelhas e pele — com hora marcada e atendimento individual em São Paulo.</p>
+
+          <a href="https://wa.me/5511999999999" className="w-fit rounded-full bg-[#FFF6F0] px-6 py-3 font-semibold text-[#8A4F34] transition-transform hover:-translate-y-0.5">Agendar pelo WhatsApp</a>
         </div>
-      </main>
-    </div>
+
+      </section>
+
+      <Services />
+      <BeforeAfter />
+      <Suggestion />
+    </>
   );
 }
