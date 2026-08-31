@@ -2,22 +2,26 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const links = [
   { href: "/#tratamentos", label: "Confira nossos Serviços" },
-  { href: "/horarios", label: "Horários" },
-  { href: "/valores", label: "Valores" },
-  { href: "/cursos", label: "Cursos" },
-  { href: "/sobre", label: "Sobre" },
-  { href: "/caridade", label: "Caridade" },
+  { href: "/location", label: "Visite-nos" },
+  { href: "/prices", label: "Valores" },
+  { href: "/promotions", label: "Promoções" },
+  { href: "/courses", label: "Cursos" },
+  { href: "/aboutUs", label: "Sobre" },
+  { href: "/charity", label: "Caridade" },
 ];
 
-const pill =
-  "rounded-full border border-[#E3D2C8] bg-white px-4 py-2 text-sm text-[#241A16] transition-colors hover:border-[#B06A47] hover:text-[#B06A47]";
+const pillBase = "rounded-full border px-4 py-2 text-sm transition-colors";
+const pillOff = "border-[#E3D2C8] bg-white text-[#241A16] hover:border-[#B06A47] hover:text-[#B06A47]";
+const pillOn = "border-[#B06A47] bg-[#B06A47] text-[#FFF6F0]";
 
 export default function Header() {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
@@ -37,14 +41,24 @@ export default function Header() {
       <header className="sticky top-0 z-40 border-b border-[#E3D2C8] bg-[#FBF7F4]/90 py-4 backdrop-blur">
         <div className="flex items-center justify-between px-4 sm:px-6">
 
-          <Link href="/" className="flex shrink-0 items-center">
+          <Link href="/" className="flex shrink-0 items-center gap-3">
             <Image src="/logo.png" alt="Studio Flávia Viana" width={83} height={70} priority />
+            <span className="hidden font-serif text-lg leading-tight text-[#241A16] sm:block">
+              Flávia Viana
+              <span className="block font-sans text-[0.62rem] uppercase tracking-[0.3em] text-[#82706A]">Studio</span>
+            </span>
           </Link>
 
           <nav className="hidden items-center gap-3 md:flex">
             <a href="/#tratamentos" className="animate-nudge rounded-full bg-[#F3DFD4] px-5 py-2.5 text-sm font-medium text-[#8A4F34] transition-colors hover:bg-[#EBCFC0]">Confira nossos Serviços</a>
             {links.slice(1).map((item) => (
-              <Link key={item.href} href={item.href} className={pill}>{item.label}</Link>
+              <Link key={item.href}
+                href={item.href}
+                aria-current={pathname === item.href ? "page" : undefined}
+                className={pillBase + " " + (pathname === item.href ? pillOn : pillOff)}
+              >
+                {item.label}
+              </Link>
             ))}
           </nav>
 
@@ -66,7 +80,14 @@ export default function Header() {
 
         <nav className="flex flex-col gap-1 px-4">
           {links.map((item) => (
-            <a key={item.href} href={item.href} onClick={() => setOpen(false)} className="rounded-xl px-4 py-3 text-base text-[#241A16] transition-colors hover:bg-[#F3DFD4] hover:text-[#8A4F34]">{item.label}</a>
+            <a key={item.href}
+              href={item.href}
+              onClick={() => setOpen(false)}
+              aria-current={pathname === item.href ? "page" : undefined}
+              className={"rounded-xl px-4 py-3 text-base transition-colors " + (pathname === item.href ? "bg-[#B06A47] font-medium text-[#FFF6F0]" : "text-[#241A16] hover:bg-[#F3DFD4] hover:text-[#8A4F34]")}
+            >
+              {item.label}
+            </a>
           ))}
         </nav>
 
