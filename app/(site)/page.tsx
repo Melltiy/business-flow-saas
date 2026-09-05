@@ -1,7 +1,7 @@
 import Image from "next/image";
-import Services from "./components/Services";
-import BeforeAfter from "./components/BeforeAfter";
-import Suggestion from "./components/Suggestion";
+import Services from "../components/Services";
+import BeforeAfter from "../components/BeforeAfter";
+import Suggestion from "../components/Suggestion";
 
 export default function Home() {
   return (
