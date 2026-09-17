@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 
 const links = [
   { href: "/#tratamentos", label: "Confira nossos Serviços" },
+  { href: "/horarios", label: "Horários" },
   { href: "/location", label: "Visite-nos" },
   { href: "/prices", label: "Valores" },
   { href: "/promotions", label: "Promoções" },

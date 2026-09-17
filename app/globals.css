@@ -30,3 +30,19 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-nudge { animation: none; }
 }
+
+/* Scrollbar com a paleta Studio Flávia Viana */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #FBF1EC;
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #D6BCAC;
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #B06A47;
+}

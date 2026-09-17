@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import Services from "../components/Services";
 import BeforeAfter from "../components/BeforeAfter";
 import Suggestion from "../components/Suggestion";
@@ -25,7 +26,14 @@ export default function Home() {
 
           <p className="max-w-md text-lg font-light text-[#FFF6F0]/90">Cílios, sobrancelhas e pele — com hora marcada e atendimento individual em São Paulo.</p>
 
-          <a href="https://wa.me/5511999999999" className="w-fit rounded-full bg-[#FFF6F0] px-6 py-3 font-semibold text-[#8A4F34] transition-transform hover:-translate-y-0.5">Agendar pelo WhatsApp</a>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/horarios" className="w-fit rounded-full bg-[#FFF6F0] px-6 py-3 font-semibold text-[#8A4F34] shadow-md transition-transform hover:-translate-y-0.5 hover:bg-white">
+              📅 Ver Horários Livres
+            </Link>
+            <a href="https://wa.me/5511999999999" className="w-fit rounded-full border border-[#FFF6F0]/60 bg-[#FFF6F0]/15 px-6 py-3 font-semibold text-[#FFF6F0] backdrop-blur transition-all hover:bg-[#FFF6F0]/25 hover:-translate-y-0.5">
+              Agendar no WhatsApp
+            </a>
+          </div>
         </div>
 
       </section>
