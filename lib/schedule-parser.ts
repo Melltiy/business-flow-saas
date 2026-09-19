@@ -1,3 +1,5 @@
+import { minutesToTime } from "./schedule-intervals";
+
 /**
  * Parser de Linguagem Natural & Contexto Inteligente para a Flávia
  * 
@@ -21,6 +23,17 @@ export interface ParsedDayPlan {
   date: string; // YYYY-MM-DD
   dayLabel: string; // Ex: "Segunda-feira (22/09)"
   items: ParsedSlotItem[];
+}
+
+export interface ProposedAppointment {
+  date: string; // YYYY-MM-DD
+  dayLabel: string; // Ex: "Quarta-feira (30/09)"
+  startTime: string; // HH:mm
+  endTime: string; // HH:mm
+  clientName: string;
+  serviceName: string;
+  status: "booked" | "blocked";
+  notes?: string;
 }
 
 const WEEKDAY_INDEX_MAP: Record<string, number> = {
@@ -94,6 +107,24 @@ function normalizeTime(raw: string): string {
 function timeToMinutes(time: string): number {
   const [h, m] = time.split(":").map(Number);
   return h * 60 + m;
+}
+
+/**
+ * Separa uma frase em atendimentos distintos.
+ *
+ * "Carla às 9:00, Julia às 15:00" e "atendo às 9:00 e às 14:00" descrevem dois
+ * compromissos separados — não um bloco contínuo. Sem essa separação, o parser
+ * lia os dois horários como as pontas de um intervalo e bloqueava a tarde inteira.
+ *
+ * A exceção é "entre X e Y", onde o "e" faz parte da construção do intervalo.
+ */
+function splitEnumeration(segment: string): string[] {
+  if (/\bentre\b/i.test(segment)) return [segment];
+
+  return segment
+    .split(/\s*,\s*|\s+e\s+/i)
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 function getNextDateForDayOfWeek(targetDay: number, referenceDate: Date = new Date()): Date {
@@ -172,150 +203,146 @@ export function parseScheduleText(text: string, referenceDate: Date = new Date()
       currentLabel = "Hoje (" + currentTargetDate.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + ")";
     }
 
-    // 2. Detectar Contexto de Intenção: Ocupado/Atendendo vs Livre/Disponível
-    // No estúdio, cadastrar horários significa que ela estará atendendo/ocupada,
-    // a menos que ela diga explicitamente que estará livre/disponível/folga.
-    const isExplicitlyFreeIntent = /\b(livre|livres|dispon[ií]vel|dispon[ií]veis|abert[ao]|abrir|folga)\b/i.test(segment);
-    const isBookedIntent = !isExplicitlyFreeIntent;
+    const slotItems: ParsedSlotItem[] = [];
 
-    // 3. Extrair Nome da Cliente (se houver)
-    let clientName = "";
-    const clientMatch = segment.match(/(?:atender|cliente|com|para)\s+(?:a|o)?\s*([a-záàâãéèêíïóôõöúçñ]+(?:\s+[a-záàâãéèêíïóôõöúçñ]+)?)/i);
-    if (clientMatch) {
-      const words = clientMatch[1].trim().split(/\s+/);
-      const validWords: string[] = [];
-      for (const w of words) {
-        const lower = w.toLowerCase();
-        if (STOP_WORDS.has(lower)) break; // Para ao bater em preposição ou dia (ex: "na", "no", "em")
-        validWords.push(w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+    // Cada trecho enumerado é um atendimento independente, analisado por conta própria.
+    for (const chunk of splitEnumeration(segment)) {
+      // 2. Detectar Contexto de Intenção: Ocupado/Atendendo vs Livre/Disponível
+      // No estúdio, cadastrar horários significa que ela estará atendendo/ocupada,
+      // a menos que ela diga explicitamente que estará livre/disponível/folga.
+      const isExplicitlyFreeIntent = /\b(livre|livres|dispon[ií]vel|dispon[ií]veis|abert[ao]|abrir|folga)\b/i.test(chunk);
+      const isBookedIntent = !isExplicitlyFreeIntent;
+
+      // 3. Extrair Nome da Cliente (se houver)
+      let clientName = "";
+      const clientMatch = chunk.match(/(?:atender|cliente|com|para)\s+(?:a|o)?\s*([a-záàâãéèêíïóôõöúçñ]+(?:\s+[a-záàâãéèêíïóôõöúçñ]+)?)/i);
+      if (clientMatch) {
+        const words = clientMatch[1].trim().split(/\s+/);
+        const validWords: string[] = [];
+        for (const w of words) {
+          const lower = w.toLowerCase();
+          if (STOP_WORDS.has(lower)) break; // Para ao bater em preposição ou dia (ex: "na", "no", "em")
+          validWords.push(w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+        }
+        if (validWords.length > 0) {
+          clientName = validWords.join(" ");
+        }
       }
-      if (validWords.length > 0) {
-        clientName = validWords.join(" ");
+      if (!clientName && isBookedIntent) {
+        clientName = "Cliente";
       }
-    }
-    if (!clientName && isBookedIntent) {
-      clientName = "Cliente";
-    }
 
-    // 4. Extrair Serviço (se houver)
-    let serviceName = "";
-    for (const srv of KNOWN_SERVICES) {
-      if (segment.includes(srv)) {
-        serviceName = srv
-          .split(" ")
-          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-          .join(" ");
-        break;
+      // 4. Extrair Serviço (se houver)
+      let serviceName = "";
+      for (const srv of KNOWN_SERVICES) {
+        if (chunk.includes(srv)) {
+          serviceName = srv
+            .split(" ")
+            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+            .join(" ");
+          break;
+        }
       }
-    }
 
-    // 5. Detectar Intervalo (Ex: "18:00 as 19:30", "das 18:00 às 19:30", "18h-19h30", "18:00 até 19:30")
-    // Limpar aspas e acentos comuns que podem quebrar regex
-    const cleanSegment = segment
-      .replace(/["'“”«»]/g, "")
-      .replace(/\bás\b/gi, "às")
-      .replace(/\bate\b/gi, "até");
+      // 5. Detectar Intervalo (Ex: "18:00 as 19:30", "das 18:00 às 19:30", "18h-19h30", "18:00 até 19:30")
+      // Limpar aspas e acentos comuns que podem quebrar regex
+      const cleanChunk = chunk
+        .replace(/["'“”«»]/g, "")
+        .replace(/\bás\b/gi, "às")
+        .replace(/\bate\b/gi, "até");
 
-    let detectedInterval: { startTime: string; endTime: string } | null = null;
+      let detectedInterval: { startTime: string; endTime: string } | null = null;
 
-    // Estratégia A: Identificar dois horários no segmento separados por conectores de intervalo
-    const timeMatchRegex = /\b([01]?\d|2[0-3])(?::([0-5]\d)|h([0-5]\d)?)?\b/gi;
-    const timeMatches = Array.from(cleanSegment.matchAll(timeMatchRegex)).filter((m) => {
-      const raw = m[0];
-      // Aceita horários com ':' ou 'h', ou números precedidos por conectores de horário
-      return raw.includes(":") || raw.includes("h") || (m.index !== undefined && cleanSegment.slice(Math.max(0, m.index - 5), m.index).match(/(?:das?|às?|as?|de|até|ate)\s*$/i));
-    });
+      // Estratégia A: dois horários dentro de um mesmo trecho descrevem "de X até Y".
+      // Como as enumerações já foram separadas antes, não é preciso adivinhar o conector:
+      // se sobraram dois horários juntos, eles são as pontas de um bloco contínuo.
+      const timeMatchRegex = /\b([01]?\d|2[0-3])(?::([0-5]\d)|h([0-5]\d)?)?\b/gi;
+      const timeMatches = Array.from(cleanChunk.matchAll(timeMatchRegex)).filter((m) => {
+        const raw = m[0];
+        // Aceita horários com ':' ou 'h', ou números precedidos por conectores de horário
+        return raw.includes(":") || raw.includes("h") || (m.index !== undefined && cleanChunk.slice(Math.max(0, m.index - 6), m.index).match(/(?:das?|às?|as?|de|até|ate|entre)\s*$/i));
+      });
 
-    if (timeMatches.length >= 2) {
-      const rawStart = timeMatches[0][0];
-      const rawEnd = timeMatches[1][0];
-      const sTime = normalizeTime(rawStart);
-      const eTime = normalizeTime(rawEnd);
+      if (timeMatches.length >= 2) {
+        const sTime = normalizeTime(timeMatches[0][0]);
+        const eTime = normalizeTime(timeMatches[1][0]);
 
-      const startIdx = timeMatches[0].index!;
-      const endIdx = timeMatches[1].index!;
-      const between = cleanSegment.slice(startIdx + rawStart.length, endIdx).trim();
-
-      const isIntervalConnector = /^(?:até|ate|as|às|a|-|e|ao|ate\s+as|até\s+as|ate\s+às|até\s+às|\/)$/i.test(between);
-      const hasPrefixInterval = /\b(?:das|de|entre|a\s+partir\s+das?)\b/i.test(cleanSegment.slice(0, startIdx));
-
-      if (timeToMinutes(eTime) > timeToMinutes(sTime) && (isIntervalConnector || hasPrefixInterval || cleanSegment.includes("as") || cleanSegment.includes("às") || cleanSegment.includes("até") || cleanSegment.includes("-"))) {
-        detectedInterval = { startTime: sTime, endTime: eTime };
-      }
-    }
-
-    // Estratégia B: Regex abrangente de intervalo (caso algum horário tenha formato resumido ex: "18 as 19:30")
-    if (!detectedInterval) {
-      const fallbackRegex = /(?:(?:das?|de|a\s+partir\s+das?|às?|as?|entre)\s+)?([01]?\d|2[0-3])(?::([0-5]\d)|h([0-5]\d)?)?\s*(?:da\s+manhã|da\s+tarde|da\s+noite)?\s*(?:até\s+as?|até\s+às?|até|ate|as|às|a|-|e|ao)\s*([01]?\d|2[0-3])(?::([0-5]\d)|h([0-5]\d)?)?/i;
-      const match = cleanSegment.match(fallbackRegex);
-      if (match) {
-        const rawStartH = match[1];
-        const rawStartM = match[2] || match[3] || "00";
-        const rawEndH = match[4];
-        const rawEndM = match[5] || match[6] || "00";
-        const sTime = `${String(Number(rawStartH)).padStart(2, "0")}:${rawStartM.padStart(2, "0")}`;
-        const eTime = `${String(Number(rawEndH)).padStart(2, "0")}:${rawEndM.padStart(2, "0")}`;
         if (timeToMinutes(eTime) > timeToMinutes(sTime)) {
           detectedInterval = { startTime: sTime, endTime: eTime };
         }
       }
-    }
 
-    const slotItems: ParsedSlotItem[] = [];
-
-    if (detectedInterval) {
-      const { startTime, endTime } = detectedInterval;
-      const durationMins = timeToMinutes(endTime) - timeToMinutes(startTime);
-      const durationHours = Math.floor(durationMins / 60);
-      const remainingMins = durationMins % 60;
-      const durationText =
-        durationHours > 0
-          ? `${durationHours}h${remainingMins > 0 ? remainingMins + "min" : ""}`
-          : `${remainingMins} min`;
-
-      if (isBookedIntent) {
-        // Bloqueia todos os blocos de 30 em 30 minutos dentro do intervalo de atendimento
-        // Ex: das 18:00 até as 19:30 -> bloqueia 18:00, 18:30 e 19:00
-        for (let m = timeToMinutes(startTime); m < timeToMinutes(endTime); m += 30) {
-          const h = String(Math.floor(m / 60)).padStart(2, "0");
-          const min = String(m % 60).padStart(2, "0");
-          const slotTime = `${h}:${min}`;
-          slotItems.push({
-            time: slotTime,
-            status: "booked",
-            clientName: clientName || "Cliente",
-            serviceName: serviceName || "Atendimento",
-            notes: `Atendimento das ${startTime} até as ${endTime} (${durationText})`,
-            durationLabel: `até as ${endTime} (${durationText})`,
-          });
-        }
-      } else {
-        // Se for intenção explícita de estar livre, abre blocos de 30 min dentro do intervalo
-        for (let m = timeToMinutes(startTime); m < timeToMinutes(endTime); m += 30) {
-          const h = String(Math.floor(m / 60)).padStart(2, "0");
-          const min = String(m % 60).padStart(2, "0");
-          slotItems.push({
-            time: `${h}:${min}`,
-            status: "available",
-            notes: `Janela livre até as ${endTime}`,
-            durationLabel: `Janela até ${endTime}`,
-          });
+      // Estratégia B: Regex abrangente de intervalo (caso algum horário tenha formato resumido ex: "18 as 19:30")
+      if (!detectedInterval) {
+        const fallbackRegex = /(?:(?:das?|de|a\s+partir\s+das?|às?|as?|entre)\s+)?([01]?\d|2[0-3])(?::([0-5]\d)|h([0-5]\d)?)?\s*(?:da\s+manhã|da\s+tarde|da\s+noite)?\s*(?:até\s+as?|até\s+às?|até|ate|as|às|a|-|e|ao)\s*([01]?\d|2[0-3])(?::([0-5]\d)|h([0-5]\d)?)?/i;
+        const match = cleanChunk.match(fallbackRegex);
+        if (match) {
+          const rawStartH = match[1];
+          const rawStartM = match[2] || match[3] || "00";
+          const rawEndH = match[4];
+          const rawEndM = match[5] || match[6] || "00";
+          const sTime = `${String(Number(rawStartH)).padStart(2, "0")}:${rawStartM.padStart(2, "0")}`;
+          const eTime = `${String(Number(rawEndH)).padStart(2, "0")}:${rawEndM.padStart(2, "0")}`;
+          if (timeToMinutes(eTime) > timeToMinutes(sTime)) {
+            detectedInterval = { startTime: sTime, endTime: eTime };
+          }
         }
       }
-    } else {
-      // 6. Horários pontuais únicos: "às 7h", "14:00", etc.
-      const timeRegex = /\b([01]?\d|2[0-3])(?::([0-5]\d)|h([0-5]\d)?)\b/gi;
-      const singleMatches = Array.from(cleanSegment.matchAll(timeRegex));
 
-      for (const tm of singleMatches) {
-        const t = normalizeTime(tm[0]);
-        slotItems.push({
-          time: t,
-          status: isBookedIntent ? "booked" : "available",
-          clientName: isBookedIntent ? clientName || "Cliente" : undefined,
-          serviceName: serviceName || undefined,
-          notes: isBookedIntent ? `Agendado às ${t}` : "Horário livre",
-        });
+      if (detectedInterval) {
+        const { startTime, endTime } = detectedInterval;
+        const durationMins = timeToMinutes(endTime) - timeToMinutes(startTime);
+        const durationHours = Math.floor(durationMins / 60);
+        const remainingMins = durationMins % 60;
+        const durationText =
+          durationHours > 0
+            ? `${durationHours}h${remainingMins > 0 ? remainingMins + "min" : ""}`
+            : `${remainingMins} min`;
+
+        if (isBookedIntent) {
+          // Bloqueia todos os blocos de 30 em 30 minutos dentro do intervalo de atendimento
+          // Ex: das 18:00 até as 19:30 -> bloqueia 18:00, 18:30, 19:00 e 19:30
+          for (let m = timeToMinutes(startTime); m <= timeToMinutes(endTime); m += 30) {
+            const h = String(Math.floor(m / 60)).padStart(2, "0");
+            const min = String(m % 60).padStart(2, "0");
+            const slotTime = `${h}:${min}`;
+            slotItems.push({
+              time: slotTime,
+              status: "booked",
+              clientName: clientName || "Cliente",
+              serviceName: serviceName || "Atendimento",
+              notes: `Atendimento das ${startTime} até as ${endTime} (${durationText})`,
+              durationLabel: `até as ${endTime} (${durationText})`,
+            });
+          }
+        } else {
+          // Se for intenção explícita de estar livre, abre blocos de 30 min dentro do intervalo
+          for (let m = timeToMinutes(startTime); m < timeToMinutes(endTime); m += 30) {
+            const h = String(Math.floor(m / 60)).padStart(2, "0");
+            const min = String(m % 60).padStart(2, "0");
+            slotItems.push({
+              time: `${h}:${min}`,
+              status: "available",
+              notes: `Janela livre até as ${endTime}`,
+              durationLabel: `Janela até ${endTime}`,
+            });
+          }
+        }
+      } else {
+        // 6. Horários pontuais únicos: "às 7h", "14:00", etc.
+        const timeRegex = /\b([01]?\d|2[0-3])(?::([0-5]\d)|h([0-5]\d)?)\b/gi;
+        const singleMatches = Array.from(cleanChunk.matchAll(timeRegex));
+
+        for (const tm of singleMatches) {
+          const t = normalizeTime(tm[0]);
+          slotItems.push({
+            time: t,
+            status: isBookedIntent ? "booked" : "available",
+            clientName: isBookedIntent ? clientName || "Cliente" : undefined,
+            serviceName: serviceName || undefined,
+            notes: isBookedIntent ? `Agendado às ${t}` : "Horário livre",
+          });
+        }
       }
     }
 
@@ -344,3 +371,102 @@ export function parseScheduleText(text: string, referenceDate: Date = new Date()
 
   return results;
 }
+
+/**
+ * Converte planos legados baseados em slots individuais de 30 minutos em
+ * atendimentos contínuos com início e término para exibição unificada.
+ */
+export function convertPlansToAppointments(plans: ParsedDayPlan[]): ProposedAppointment[] {
+  const result: ProposedAppointment[] = [];
+
+  for (const plan of plans) {
+    if (!plan.items || plan.items.length === 0) continue;
+
+    const sorted = [...plan.items].sort((a, b) => a.time.localeCompare(b.time));
+
+    let currentGroup: {
+      startTime: string;
+      lastTime: string;
+      clientName: string;
+      serviceName: string;
+      status: "booked" | "blocked";
+      notes?: string;
+    } | null = null;
+
+    for (const item of sorted) {
+      const client = item.clientName || "Cliente";
+      const service = item.serviceName || "Atendimento";
+      const status: "booked" | "blocked" = item.status === "booked" ? "booked" : "blocked";
+
+      if (!currentGroup) {
+        currentGroup = {
+          startTime: item.time,
+          lastTime: item.time,
+          clientName: client,
+          serviceName: service,
+          status,
+          notes: item.notes,
+        };
+        continue;
+      }
+
+      const lastMins = timeToMinutes(currentGroup.lastTime);
+      const curMins = timeToMinutes(item.time);
+      const isConsecutive = curMins === lastMins + 30;
+      const sameMetadata =
+        currentGroup.clientName === client &&
+        currentGroup.serviceName === service &&
+        currentGroup.status === status;
+
+      if (isConsecutive && sameMetadata) {
+        currentGroup.lastTime = item.time;
+      } else {
+        const endMins =
+          currentGroup.startTime === currentGroup.lastTime
+            ? timeToMinutes(currentGroup.lastTime) + 30
+            : timeToMinutes(currentGroup.lastTime);
+
+        result.push({
+          date: plan.date,
+          dayLabel: plan.dayLabel,
+          startTime: currentGroup.startTime,
+          endTime: minutesToTime(endMins),
+          clientName: currentGroup.clientName,
+          serviceName: currentGroup.serviceName,
+          status: currentGroup.status,
+          notes: currentGroup.notes,
+        });
+
+        currentGroup = {
+          startTime: item.time,
+          lastTime: item.time,
+          clientName: client,
+          serviceName: service,
+          status,
+          notes: item.notes,
+        };
+      }
+    }
+
+    if (currentGroup) {
+      const endMins =
+        currentGroup.startTime === currentGroup.lastTime
+          ? timeToMinutes(currentGroup.lastTime) + 30
+          : timeToMinutes(currentGroup.lastTime);
+
+      result.push({
+        date: plan.date,
+        dayLabel: plan.dayLabel,
+        startTime: currentGroup.startTime,
+        endTime: minutesToTime(endMins),
+        clientName: currentGroup.clientName,
+        serviceName: currentGroup.serviceName,
+        status: currentGroup.status,
+        notes: currentGroup.notes,
+      });
+    }
+  }
+
+  return result;
+}
+

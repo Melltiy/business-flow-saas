@@ -1,18 +1,22 @@
 "use client";
 
-import { useState, useTransition, useMemo } from "react";
+import { useState, useTransition, useMemo, useRef } from "react";
 import Link from "next/link";
-import { AdminSlotItem } from "@/lib/db-schedule";
-import { parseScheduleText, ParsedDayPlan } from "@/lib/schedule-parser";
+import type { AdminSlotItem } from "@/lib/db-schedule";
+import { getBuildingSlotsForDate, getSlotsInInterval } from "@/lib/schedule-intervals";
+import { parseScheduleText, convertPlansToAppointments, type ProposedAppointment } from "@/lib/schedule-parser";
 import {
   fetchAdminDay,
-  updateSlotStatusAction,
-  deleteSlotAction,
-  deleteMultipleSlotsAction,
+  createScheduleAction,
+  deleteAppointmentAction,
+  deleteMultipleAppointmentsAction,
+  updateAppointmentAction,
   deleteAllSlotsForDateAction,
-  batchApplyScheduleAction,
+  batchApplyAppointmentsAction,
   logoutAction,
+  askAdminChatAction,
 } from "./schedule-actions";
+import { sucesso, erro, confirmarExclusao } from "@/lib/alerts";
 
 const MONTH_NAMES = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -34,9 +38,36 @@ const POPULAR_SERVICES = [
   "Manutenção",
 ];
 
-const QUICK_HOURS = [
-  "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00"
+// Grade de 30 em 30 minutos (07:00 às 22:00)
+const ALL_START_TIMES = [
+  "07:00", "07:30", "08:00", "08:30", "09:00", "09:30",
+  "10:00", "10:30", "11:00", "11:30", "12:00", "12:30",
+  "13:00", "13:30", "14:00", "14:30", "15:00", "15:30",
+  "16:00", "16:30", "17:00", "17:30", "18:00", "18:30",
+  "19:00", "19:30", "20:00", "20:30", "21:00", "21:30"
 ];
+
+const ALL_END_TIMES = [
+  "07:30", "08:00", "08:30", "09:00", "09:30",
+  "10:00", "10:30", "11:00", "11:30", "12:00", "12:30",
+  "13:00", "13:30", "14:00", "14:30", "15:00", "15:30",
+  "16:00", "16:30", "17:00", "17:30", "18:00", "18:30",
+  "19:00", "19:30", "20:00", "20:30", "21:00", "21:30", "22:00"
+];
+
+// Flag única para ligar/desligar o chat inteligente no painel
+const CHAT_IA_ATIVO = false;
+
+function formatPhoneBR(value: string): string {
+  const digits = value.replace(/\D/g, "").slice(0, 11);
+  if (digits.length === 0) return "";
+  if (digits.length <= 2) return `(${digits}`;
+  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  if (digits.length <= 10) {
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  }
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`;
+}
 
 export interface GroupedSlotCard {
   id: string;
@@ -64,98 +95,50 @@ function minutesToTime(totalMins: number): string {
   return `${h}:${min}`;
 }
 
-// Agrupa slots consecutivos do mesmo cliente/atendimento em um único card amigável
+// Converte os atendimentos em cards com horários e duração formatada
 export function groupContiguousSlots(slots: AdminSlotItem[]): GroupedSlotCard[] {
   if (!slots || slots.length === 0) return [];
 
-  const sorted = [...slots].sort((a, b) => a.timeSlot.localeCompare(b.timeSlot));
+  const sorted = [...slots].sort((a, b) =>
+    (a.startTime || a.timeSlot).localeCompare(b.startTime || b.timeSlot)
+  );
   const groups: GroupedSlotCard[] = [];
 
   for (const slot of sorted) {
     const prevGroup = groups[groups.length - 1];
 
-    let canMerge = false;
-    if (prevGroup && prevGroup.status === slot.status && slot.status === "booked") {
-      const lastSlotTime = prevGroup.timeSlots[prevGroup.timeSlots.length - 1];
-      const diff = timeToMinutes(slot.timeSlot) - timeToMinutes(lastSlotTime);
-
-      // Blocos consecutivos de 30 minutos
-      if (diff === 30) {
-        const c1 = (prevGroup.clientName || "").toLowerCase().trim();
-        const c2 = (slot.clientName || "").toLowerCase().trim();
-        const n1 = (prevGroup.notes || "").toLowerCase().trim();
-        const n2 = (slot.notes || "").toLowerCase().trim();
-
-        // Mesmo cliente ou variação (ex: "Laura" e "Laura Ferrari")
-        const clientMatches =
-          (c1 && c2 && (c1 === c2 || c1.includes(c2) || c2.includes(c1))) ||
-          (!c1 && !c2) ||
-          (c1 === "cliente" || c2 === "cliente");
-
-        // Mesmas anotações de intervalo (ex: "Atendimento das 12:00 até as 13:30")
-        const notesMatch =
-          (n1 && n2 && (n1 === n2 || n1.includes(n2) || n2.includes(n1))) || (!n1 && !n2);
-
-        if (clientMatches || notesMatch) {
-          canMerge = true;
-        }
-      }
-    }
-
-    if (canMerge && prevGroup) {
+    // Se porventura houver múltiplos registros com o mesmo ID
+    if (prevGroup && slot.id && prevGroup.id === slot.id) {
       prevGroup.timeSlots.push(slot.timeSlot);
       prevGroup.rawSlots.push(slot);
-
-      // Determinar horário de fim a partir das notas ou somando 30min ao último bloco
-      const combinedNotes = `${prevGroup.notes || ""} ${slot.notes || ""}`;
-      const noteEndMatch = combinedNotes.match(/at[eé]\s+(?:as?|às?|ás?)?\s*([01]?\d|2[0-3]):([0-5]\d)/i);
-      if (noteEndMatch) {
-        prevGroup.endTime = `${noteEndMatch[1].padStart(2, "0")}:${noteEndMatch[2]}`;
-      } else {
-        prevGroup.endTime = minutesToTime(timeToMinutes(slot.timeSlot) + 30);
+      if (slot.endTime) {
+        prevGroup.endTime = slot.endTime;
       }
-
-      if ((!prevGroup.clientName || prevGroup.clientName === "Cliente") && slot.clientName) {
-        prevGroup.clientName = slot.clientName;
-      }
-      if (!prevGroup.serviceName && slot.serviceName) {
-        prevGroup.serviceName = slot.serviceName;
-      }
-      if (!prevGroup.notes && slot.notes) {
-        prevGroup.notes = slot.notes;
-      }
-
       const durMins = Math.max(30, timeToMinutes(prevGroup.endTime) - timeToMinutes(prevGroup.startTime));
       const durHours = Math.floor(durMins / 60);
       const remMins = durMins % 60;
       prevGroup.durationText =
         durHours > 0 ? `${durHours}h${remMins > 0 ? remMins + "min" : ""}` : `${remMins} min`;
     } else {
-      let endTime = minutesToTime(timeToMinutes(slot.timeSlot) + 30);
-      if (slot.notes) {
-        const noteEndMatch = slot.notes.match(/at[eé]\s+(?:as?|às?|ás?)?\s*([01]?\d|2[0-3]):([0-5]\d)/i);
-        if (noteEndMatch) {
-          endTime = `${noteEndMatch[1].padStart(2, "0")}:${noteEndMatch[2]}`;
-        }
-      }
+      const startTime = slot.startTime || slot.timeSlot;
+      const endTime = slot.endTime || minutesToTime(timeToMinutes(slot.timeSlot) + 30);
 
-      const durMins = Math.max(30, timeToMinutes(endTime) - timeToMinutes(slot.timeSlot));
+      const durMins = Math.max(30, timeToMinutes(endTime) - timeToMinutes(startTime));
       const durHours = Math.floor(durMins / 60);
       const remMins = durMins % 60;
       const durationText =
         durHours > 0 ? `${durHours}h${remMins > 0 ? remMins + "min" : ""}` : `${remMins} min`;
 
       groups.push({
-        id: `${slot.date}_${slot.timeSlot}`,
+        id: slot.id || `${slot.date}_${startTime}`,
         timeSlots: [slot.timeSlot],
-        startTime: slot.timeSlot,
+        startTime,
         endTime,
         durationText,
         status: slot.status,
         clientName: slot.clientName,
         clientPhone: slot.clientPhone,
         serviceName: slot.serviceName,
-        notes: slot.notes,
         isCustom: slot.isCustom,
         rawSlots: [slot],
       });
@@ -188,18 +171,50 @@ export default function AdminDashboardClient({
   const [slots, setSlots] = useState<AdminSlotItem[]>(initialSlots);
   const [isOpen, setIsOpen] = useState<boolean>(initialIsOpen);
   const [isPending, startTransition] = useTransition();
-  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
   // Seleção múltipla de horários para exclusão em lote
   const [selectedSlotTimes, setSelectedSlotTimes] = useState<string[]>([]);
 
-  // Formulário Rápido de Adição (JÁ ABERTO NA TELA)
-  const [newSlotTime, setNewSlotTime] = useState<string>("07:00");
-  const [newSlotStatus, setNewSlotStatus] = useState<"available" | "booked">("available");
+  // Formulário de Adicionar Atendimento (Novo modelo start_time / end_time)
+  const [newClientName, setNewClientName] = useState<string>("");
+  const [newServiceName, setNewServiceName] = useState<string>("");
+  const [newDate, setNewDate] = useState<string>(initialDate);
+  const [newStartTime, setNewStartTime] = useState<string>("");
+  const [newEndTime, setNewEndTime] = useState<string>("");
+  const [newStatus, setNewStatus] = useState<"booked" | "blocked">("booked");
+  const [newClientPhone, setNewClientPhone] = useState<string>("");
+
+  // Validações e animação shake nos campos obrigatórios
+  const [formErrors, setFormErrors] = useState<{
+    clientName?: boolean;
+    serviceName?: boolean;
+    date?: boolean;
+    startTime?: boolean;
+    endTime?: boolean;
+    status?: boolean;
+  }>({});
+  const [shakingFields, setShakingFields] = useState<{
+    clientName?: boolean;
+    serviceName?: boolean;
+    date?: boolean;
+    startTime?: boolean;
+    endTime?: boolean;
+    status?: boolean;
+  }>({});
+
+  // Refs para direcionar o foco no primeiro campo com erro
+  const clientNameInputRef = useRef<HTMLInputElement>(null);
+  const serviceNameSelectRef = useRef<HTMLSelectElement>(null);
+  const dateInputRef = useRef<HTMLInputElement>(null);
+  const startTimeSelectRef = useRef<HTMLSelectElement>(null);
+  const endTimeSelectRef = useRef<HTMLSelectElement>(null);
+  const statusSelectRef = useRef<HTMLSelectElement>(null);
 
   // Chat Assistente Inteligente (JÁ ABERTO NA TELA)
   const [chatInput, setChatInput] = useState<string>("");
-  const [parsedPlans, setParsedPlans] = useState<ParsedDayPlan[] | null>(null);
+  const [proposedAppointments, setProposedAppointments] = useState<ProposedAppointment[] | null>(null);
+  const [chatTextResponse, setChatTextResponse] = useState<string | null>(null);
+  const [isChatAiLoading, setIsChatAiLoading] = useState<boolean>(false);
 
   // Modal para editar detalhes de agendamento de cliente
   const [editingSlot, setEditingSlot] = useState<AdminSlotItem | null>(null);
@@ -211,10 +226,31 @@ export default function AdminDashboardClient({
   // Agrupamento dos slots consecutivos do mesmo atendimento/cliente em um único card amigável
   const groupedSlotCards = useMemo(() => groupContiguousSlots(slots), [slots]);
 
+  // Dropdown "Termina" filtra apenas horários posteriores ao selecionado em "Começa"
+  const availableEndTimes = useMemo(() => {
+    if (!newStartTime) return ALL_END_TIMES;
+    return ALL_END_TIMES.filter((t) => t > newStartTime);
+  }, [newStartTime]);
+
+  const handleStartTimeChange = (val: string) => {
+    setNewStartTime(val);
+    setFormErrors((prev) => ({ ...prev, startTime: false }));
+    // Se "Começa" for igual ou posterior ao "Termina" já escolhido, limpar o "Termina"
+    if (newEndTime && val >= newEndTime) {
+      setNewEndTime("");
+    }
+  };
+
+  const handleEndTimeChange = (val: string) => {
+    setNewEndTime(val);
+    setFormErrors((prev) => ({ ...prev, endTime: false }));
+  };
+
   const handleSelectDate = (dateStr: string) => {
     setSelectedDate(dateStr);
+    setNewDate(dateStr);
+    setFormErrors((prev) => ({ ...prev, date: false }));
     setEditingSlot(null);
-    setFeedbackMessage(null);
     setSelectedSlotTimes([]);
 
     startTransition(async () => {
@@ -242,180 +278,208 @@ export default function AdminDashboardClient({
     }
   };
 
-  // Alternância rápida de status para slot único ou grupo completo de atendimento
-  const handleToggleGroup = (group: GroupedSlotCard) => {
-    const nextStatus = group.status === "booked" ? "available" : "booked";
-
-    setSlots((prev) =>
-      prev.map((s) =>
-        group.timeSlots.includes(s.timeSlot) ? { ...s, status: nextStatus } : s
-      )
-    );
-
-    startTransition(async () => {
-      for (const t of group.timeSlots) {
-        await updateSlotStatusAction({
-          date: selectedDate,
-          timeSlot: t,
-          status: nextStatus,
-          clientName: nextStatus === "booked" ? group.clientName : undefined,
-          serviceName: nextStatus === "booked" ? group.serviceName : undefined,
-          notes: nextStatus === "booked" ? group.notes : undefined,
-        });
-      }
-      const res = await fetchAdminDay(selectedDate);
-      setSlots(res.slots);
-      setIsOpen(res.isOpen);
-      setFeedbackMessage(
-        nextStatus === "available"
-          ? `Atendimento (${group.clientName || "Cliente"}, ${group.startTime} às ${group.endTime}) liberado com sucesso!`
-          : `Horários marcados como ocupados!`
+  // Alternância rápida de status / liberação de atendimento
+  const handleToggleGroup = async (group: GroupedSlotCard) => {
+    if (group.status === "booked") {
+      const ok = await confirmarExclusao(
+        "Liberar vaga?",
+        `Deseja liberar a vaga de ${group.clientName || "Cliente"} (${group.startTime} às ${group.endTime})?`,
+        "single"
       );
-      setTimeout(() => setFeedbackMessage(null), 3000);
-    });
+      if (!ok) return;
+
+      startTransition(async () => {
+        const res = await deleteAppointmentAction(group.id);
+        if (!res.success) {
+          await erro("Erro ao liberar vaga", res.error || undefined);
+          return;
+        }
+        const updatedDay = await fetchAdminDay(selectedDate);
+        setSlots(updatedDay.slots);
+        setIsOpen(updatedDay.isOpen);
+        setSelectedSlotTimes((prev) => prev.filter((t) => !group.timeSlots.includes(t)));
+        sucesso("Vaga liberada com sucesso!");
+      });
+    } else {
+      // Se estava bloqueado, marcar como ocupado
+      startTransition(async () => {
+        const res = await updateAppointmentAction({
+          id: group.id,
+          clientName: group.clientName || "Cliente",
+          serviceName: group.serviceName || "Atendimento",
+          status: "booked",
+          clientPhone: group.clientPhone || undefined,
+        });
+        if (!res.success) {
+          await erro("Erro ao atualizar atendimento", res.error || undefined);
+          return;
+        }
+        const updatedDay = await fetchAdminDay(selectedDate);
+        setSlots(updatedDay.slots);
+        setIsOpen(updatedDay.isOpen);
+        sucesso("Horário marcado como ocupado!");
+      });
+    }
   };
 
   const handleQuickToggle = (slot: AdminSlotItem) => {
     const targetGroup = groupedSlotCards.find((g) => g.timeSlots.includes(slot.timeSlot));
-    if (targetGroup && targetGroup.timeSlots.length > 1) {
+    if (targetGroup) {
       handleToggleGroup(targetGroup);
+    }
+  };
+
+  // Adicionar Atendimento (Validação completa, shake nos obrigatórios e foco no primeiro campo)
+  const handleCreateAppointment = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+
+    const errors: typeof formErrors = {};
+    if (!newClientName.trim()) errors.clientName = true;
+    if (!newServiceName.trim()) errors.serviceName = true;
+    if (!newDate.trim()) errors.date = true;
+    if (!newStartTime.trim()) errors.startTime = true;
+    if (!newEndTime.trim()) errors.endTime = true;
+    if (!newStatus) errors.status = true;
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      setShakingFields(errors);
+      setTimeout(() => setShakingFields({}), 450);
+
+      // Foco imediato no primeiro campo com erro
+      if (errors.clientName) {
+        clientNameInputRef.current?.focus();
+      } else if (errors.serviceName) {
+        serviceNameSelectRef.current?.focus();
+      } else if (errors.date) {
+        dateInputRef.current?.focus();
+      } else if (errors.startTime) {
+        startTimeSelectRef.current?.focus();
+      } else if (errors.endTime) {
+        endTimeSelectRef.current?.focus();
+      } else if (errors.status) {
+        statusSelectRef.current?.focus();
+      }
       return;
     }
 
-    const nextStatus = slot.status === "available" ? "booked" : "available";
-    const updated: AdminSlotItem = {
-      ...slot,
-      status: nextStatus,
-    };
-
-    setSlots((prev) =>
-      prev.map((s) => (s.timeSlot === slot.timeSlot ? updated : s))
-    );
-
     startTransition(async () => {
-      await updateSlotStatusAction({
-        date: selectedDate,
-        timeSlot: slot.timeSlot,
-        status: nextStatus,
-        clientName: slot.clientName,
-        clientPhone: slot.clientPhone,
-        serviceName: slot.serviceName,
-        notes: slot.notes,
+      const res = await createScheduleAction({
+        clientName: newClientName.trim(),
+        serviceName: newServiceName.trim(),
+        date: newDate.trim(),
+        startTime: newStartTime.trim(),
+        endTime: newEndTime.trim(),
+        status: newStatus,
+        clientPhone: newClientPhone.trim() || undefined,
       });
-      setFeedbackMessage(`Horário das ${slot.timeSlot} alterado para ${nextStatus === "available" ? "Disponível" : "Ocupado"}!`);
-      setTimeout(() => setFeedbackMessage(null), 3000);
+
+      if (!res.success) {
+        await erro("Erro ao adicionar atendimento", res.error || undefined);
+        return;
+      }
+
+      // Limpar campos
+      const addedClient = newClientName.trim();
+      setNewClientName("");
+      setNewStartTime("");
+      setNewEndTime("");
+      setNewClientPhone("");
+      setFormErrors({});
+
+      const updatedDay = await fetchAdminDay(newDate);
+      setSlots(updatedDay.slots);
+      setIsOpen(updatedDay.isOpen);
+      sucesso(`Atendimento de ${addedClient} adicionado com sucesso!`);
     });
   };
 
-  // Adicionar Horário Rápido (Formulário aberto na tela)
-  const handleAddSlotInline = () => {
-    if (!newSlotTime.trim()) return;
+  // Remover atendimento completo
+  const handleDeleteGroup = async (group: GroupedSlotCard) => {
+    const label = `o atendimento de ${group.clientName || "Cliente"} (${group.startTime} às ${group.endTime})`;
 
-    const formattedTime = newSlotTime.trim();
-    if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(formattedTime)) {
-      alert("Por favor, selecione ou digite um horário válido no formato HH:mm");
-      return;
-    }
+    const ok = await confirmarExclusao("Remover atendimento?", `Deseja remover ${label}?`, "single");
+    if (!ok) return;
 
     startTransition(async () => {
-      await updateSlotStatusAction({
-        date: selectedDate,
-        timeSlot: formattedTime,
-        status: newSlotStatus,
-      });
-
-      const res = await fetchAdminDay(selectedDate);
-      setSlots(res.slots);
-      setIsOpen(res.isOpen);
-      setFeedbackMessage(`Horário das ${formattedTime} adicionado com sucesso!`);
-      setTimeout(() => setFeedbackMessage(null), 3000);
-    });
-  };
-
-  // Remover grupo completo de atendimento (ex: 4 slots de 1h30 em um único clique)
-  const handleDeleteGroup = (group: GroupedSlotCard) => {
-    const label =
-      group.timeSlots.length > 1
-        ? `o atendimento (${group.clientName || "Cliente"}, começa ${group.startTime} acaba ${group.endTime})`
-        : `o horário das ${group.startTime}`;
-
-    if (!confirm(`Remover ${label}?`)) return;
-
-    startTransition(async () => {
-      await deleteMultipleSlotsAction(selectedDate, group.timeSlots);
-      const res = await fetchAdminDay(selectedDate);
-      setSlots(res.slots);
-      setIsOpen(res.isOpen);
-      setSelectedSlotTimes((prev) => prev.filter((t) => !group.timeSlots.includes(t)));
-      setFeedbackMessage(`${label} removido com sucesso!`);
-      setTimeout(() => setFeedbackMessage(null), 3000);
+      const res = await deleteAppointmentAction(group.id);
+      if (!res.success) {
+        await erro("Erro ao excluir atendimento", res.error || undefined);
+        return;
+      }
+      const updatedDay = await fetchAdminDay(selectedDate);
+      setSlots(updatedDay.slots);
+      setIsOpen(updatedDay.isOpen);
+      setSelectedSlotTimes((prev) => prev.filter((id) => id !== group.id));
+      sucesso(`${label} removido com sucesso!`);
     });
   };
 
   // Remover Horário Individual
   const handleDeleteSlot = (timeSlot: string) => {
-    const targetGroup = groupedSlotCards.find((g) => g.timeSlots.includes(timeSlot));
-    if (targetGroup && targetGroup.timeSlots.length > 1) {
+    const targetGroup = groupedSlotCards.find((g) => g.id === timeSlot || g.timeSlots.includes(timeSlot));
+    if (targetGroup) {
       handleDeleteGroup(targetGroup);
-      return;
     }
-
-    if (!confirm(`Remover o horário das ${timeSlot}?`)) return;
-
-    startTransition(async () => {
-      await deleteSlotAction(selectedDate, timeSlot);
-      const res = await fetchAdminDay(selectedDate);
-      setSlots(res.slots);
-      setIsOpen(res.isOpen);
-      setSelectedSlotTimes((prev) => prev.filter((t) => t !== timeSlot));
-      setFeedbackMessage(`Horário das ${timeSlot} removido!`);
-      setTimeout(() => setFeedbackMessage(null), 3000);
-    });
   };
 
-  // Seleção e Exclusão em Massa
+  // Seleção e Exclusão em Massa por ID de Atendimento
   const handleToggleSelectAll = () => {
     if (selectedSlotTimes.length === slots.length) {
       setSelectedSlotTimes([]);
     } else {
-      setSelectedSlotTimes(slots.map((s) => s.timeSlot));
+      setSelectedSlotTimes(slots.map((s) => s.id || s.timeSlot));
     }
   };
 
   const handleToggleSelectGroup = (group: GroupedSlotCard) => {
-    const allSelected = group.timeSlots.every((t) => selectedSlotTimes.includes(t));
-    if (allSelected) {
-      setSelectedSlotTimes((prev) => prev.filter((t) => !group.timeSlots.includes(t)));
+    const isSelected = selectedSlotTimes.includes(group.id);
+    if (isSelected) {
+      setSelectedSlotTimes((prev) => prev.filter((id) => id !== group.id));
     } else {
-      setSelectedSlotTimes((prev) => Array.from(new Set([...prev, ...group.timeSlots])));
+      setSelectedSlotTimes((prev) => [...prev, group.id]);
     }
   };
 
-  const handleToggleSelectSlot = (timeSlot: string) => {
+  const handleToggleSelectSlot = (id: string) => {
     setSelectedSlotTimes((prev) =>
-      prev.includes(timeSlot) ? prev.filter((t) => t !== timeSlot) : [...prev, timeSlot]
+      prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]
     );
   };
 
-  const handleDeleteSelectedSlots = () => {
+  const handleDeleteSelectedSlots = async () => {
     if (selectedSlotTimes.length === 0) return;
-    if (!confirm(`Excluir os ${selectedSlotTimes.length} horários selecionados deste dia?`)) return;
+    const count = selectedSlotTimes.length;
+    const ok = await confirmarExclusao(
+      "Excluir selecionados?",
+      `Deseja excluir os ${count} atendimentos selecionados deste dia?`,
+      "bulk"
+    );
+    if (!ok) return;
 
     startTransition(async () => {
-      await deleteMultipleSlotsAction(selectedDate, selectedSlotTimes);
-      const res = await fetchAdminDay(selectedDate);
-      setSlots(res.slots);
-      setIsOpen(res.isOpen);
-      const count = selectedSlotTimes.length;
+      const res = await deleteMultipleAppointmentsAction(selectedSlotTimes);
+      if (!res.success) {
+        await erro("Erro ao excluir atendimentos selecionados", res.error || undefined);
+        return;
+      }
+      const updatedDay = await fetchAdminDay(selectedDate);
+      setSlots(updatedDay.slots);
+      setIsOpen(updatedDay.isOpen);
       setSelectedSlotTimes([]);
-      setFeedbackMessage(`${count} horários excluídos com sucesso!`);
-      setTimeout(() => setFeedbackMessage(null), 3000);
+      sucesso(`${count} ${count === 1 ? "atendimento excluído" : "atendimentos excluídos"} com sucesso!`);
     });
   };
 
-  const handleDeleteAllSlotsForDay = () => {
+  const handleDeleteAllSlotsForDay = async () => {
     if (slots.length === 0) return;
-    if (!confirm(`Excluir TODOS os ${slots.length} horários cadastrados para ${formatDisplayDate(selectedDate)}?`)) return;
+    const count = slots.length;
+    const ok = await confirmarExclusao(
+      "Excluir todos os atendimentos?",
+      `Tem certeza que deseja excluir TODOS os ${count} atendimentos cadastrados para ${formatDisplayDate(selectedDate)}?`,
+      "bulk"
+    );
+    if (!ok) return;
 
     startTransition(async () => {
       await deleteAllSlotsForDateAction(selectedDate);
@@ -423,76 +487,116 @@ export default function AdminDashboardClient({
       setSlots(res.slots);
       setIsOpen(res.isOpen);
       setSelectedSlotTimes([]);
-      setFeedbackMessage(`Todos os horários deste dia foram excluídos!`);
-      setTimeout(() => setFeedbackMessage(null), 3000);
+      sucesso("Todos os atendimentos deste dia foram excluídos!");
     });
   };
 
-  // Salvar detalhes do modal de agendamento (aplica a todos os slots do atendimento se agrupado)
-  const handleSaveEdit = () => {
+  // Salvar detalhes do modal de agendamento (aplica ao atendimento)
+  const handleSaveEdit = async () => {
     if (!editingSlot) return;
 
     const targetSlot = { ...editingSlot };
     const targetGroup = groupedSlotCards.find((g) => g.timeSlots.includes(targetSlot.timeSlot));
-    const affectedTimes = targetGroup ? targetGroup.timeSlots : [targetSlot.timeSlot];
+    const targetId = targetSlot.id || targetGroup?.id;
 
-    setSlots((prev) =>
-      prev.map((s) =>
-        affectedTimes.includes(s.timeSlot)
-          ? {
-              ...s,
-              status: targetSlot.status,
-              clientName: targetSlot.clientName,
-              clientPhone: targetSlot.clientPhone,
-              serviceName: targetSlot.serviceName,
-              notes: targetSlot.notes,
-            }
-          : s
-      )
-    );
+    if (!targetId) {
+      await erro("Agendamento não identificado", "Não foi possível identificar o agendamento a ser atualizado.");
+      return;
+    }
+
+    const clientName = targetSlot.clientName?.trim() || "Cliente";
+    const serviceName = targetSlot.serviceName?.trim() || "Atendimento";
+    const status = targetSlot.status === "blocked" ? "blocked" : "booked";
+    const clientPhone = targetSlot.clientPhone?.trim() || undefined;
 
     startTransition(async () => {
-      for (const t of affectedTimes) {
-        await updateSlotStatusAction({
-          date: selectedDate,
-          timeSlot: t,
-          status: targetSlot.status,
-          clientName: targetSlot.clientName,
-          clientPhone: targetSlot.clientPhone,
-          serviceName: targetSlot.serviceName,
-          notes: targetSlot.notes,
-        });
+      const res = await updateAppointmentAction({
+        id: targetId,
+        clientName,
+        serviceName,
+        status,
+        clientPhone,
+      });
+
+      if (!res.success) {
+        await erro("Erro ao salvar alterações no atendimento", res.error || undefined);
+        return;
       }
+
       setEditingSlot(null);
-      setFeedbackMessage(`Dados do atendimento salvos com sucesso!`);
-      setTimeout(() => setFeedbackMessage(null), 3000);
+      const updatedDay = await fetchAdminDay(selectedDate);
+      setSlots(updatedDay.slots);
+      setIsOpen(updatedDay.isOpen);
+      sucesso("Dados do atendimento salvos com sucesso!");
     });
   };
 
-  // Parser do Chat Inteligente
-  const handleProcessChat = () => {
-    if (!chatInput.trim()) return;
-    const plans = parseScheduleText(chatInput);
-    if (plans.length === 0) {
-      alert("Não consegui identificar dias e horários no texto. Tente algo como: 'Segunda 7h e 8h30. Terça 14h'");
+  // Parser do Chat Inteligente com Fallback para Gemini
+  const handleProcessChat = async () => {
+    if (!chatInput.trim() || isChatAiLoading) return;
+
+    // 1. Tenta primeiro o parser regex local (instantâneo, sem cota de API)
+    const localPlans = parseScheduleText(chatInput);
+    if (localPlans.length > 0) {
+      const converted = convertPlansToAppointments(localPlans);
+      setProposedAppointments(converted);
+      setChatTextResponse(null);
       return;
     }
-    setParsedPlans(plans);
+
+    // 2. Se o parser local não encontrou horários, envia para a IA
+    setIsChatAiLoading(true);
+    setChatTextResponse(null);
+
+    try {
+      const res = await askAdminChatAction(chatInput);
+      if (!res.success) {
+        await erro("Não foi possível processar", res.error);
+        return;
+      }
+
+      if (res.type === "plan") {
+        if (!res.appointments || res.appointments.length === 0) {
+          await erro(
+            "Nenhum atendimento identificado",
+            "O assistente não conseguiu identificar dados de atendimento válidos no texto informado."
+          );
+          return;
+        }
+        setProposedAppointments(res.appointments);
+        setChatTextResponse(null);
+      } else if (res.type === "answer") {
+        setChatTextResponse(res.text);
+        setProposedAppointments(null);
+      }
+    } catch (err) {
+      console.error("Erro no chat com IA:", err);
+      await erro(
+        "Erro de comunicação",
+        "Ocorreu uma falha ao consultar o assistente de IA. Tente novamente."
+      );
+    } finally {
+      setIsChatAiLoading(false);
+    }
   };
 
   // Aplicar Horários do Chat no Banco
   const handleConfirmChatPlans = () => {
-    if (!parsedPlans || parsedPlans.length === 0) return;
+    if (!proposedAppointments || proposedAppointments.length === 0) return;
 
     startTransition(async () => {
-      const res = await batchApplyScheduleAction(parsedPlans);
-      setParsedPlans(null);
+      const res = await batchApplyAppointmentsAction(proposedAppointments);
+      if (!res.success) {
+        await erro("Atenção ao salvar agendamentos", res.error);
+        return;
+      }
+
+      setProposedAppointments(null);
       setChatInput("");
       const updatedDay = await fetchAdminDay(selectedDate);
       setSlots(updatedDay.slots);
       setIsOpen(updatedDay.isOpen);
-      setFeedbackMessage(`Perfeito! ${res.count} horários organizados e salvos com sucesso!`);
-      setTimeout(() => setFeedbackMessage(null), 4000);
+      sucesso(`Perfeito! ${res.count} ${res.count === 1 ? "atendimento organizado" : "atendimentos organizados"} e salvos com sucesso!`);
     });
   };
 
@@ -512,7 +616,26 @@ export default function AdminDashboardClient({
   }
 
   const bookedCount = slots.filter((s) => s.status === "booked").length;
-  const availableCount = slots.filter((s) => s.status === "available").length;
+
+  const busySlotsSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of slots) {
+      if (s.startTime && s.endTime) {
+        for (const t of getSlotsInInterval(s.startTime, s.endTime)) {
+          set.add(t);
+        }
+      } else if (s.timeSlot) {
+        set.add(s.timeSlot);
+      }
+    }
+    return set;
+  }, [slots]);
+
+  const availableCount = useMemo(() => {
+    if (!isOpen) return 0;
+    const { slots: buildingSlots } = getBuildingSlotsForDate(selectedDate);
+    return buildingSlots.filter((t) => !busySlotsSet.has(t)).length;
+  }, [isOpen, selectedDate, busySlotsSet]);
 
   return (
     <div className="min-h-screen bg-[#FBF7F4] pb-16">
@@ -552,131 +675,169 @@ export default function AdminDashboardClient({
 
       {/* Conteúdo Principal */}
       <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
-        
-        {/* Banner de Feedback */}
-        {feedbackMessage && (
-          <div className="mb-6 flex items-center justify-between rounded-2xl bg-emerald-50 border border-emerald-200 px-5 py-3 text-sm text-emerald-800 animate-fadeIn">
-            <span>✓ {feedbackMessage}</span>
-            <button type="button" onClick={() => setFeedbackMessage(null)} className="text-xs font-bold text-emerald-600">✕</button>
-          </div>
-        )}
 
         {/* ========================================================================= */}
-        {/* 🤖 NOVO CHAT ASSISTENTE DE HORÁRIOS (JÁ ABERTO E VISÍVEL NO TOPO) */}
+        {/* 🤖 CHAT ASSISTENTE DE HORÁRIOS (CONTROLADO PELA FLAG CHAT_IA_ATIVO) */}
         {/* ========================================================================= */}
-        <section className="mb-8 rounded-3xl border border-[#EFD9CE] bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-2xl bg-[#F3DFD4] text-lg">
-              💬
-            </span>
-            <div>
-              <h2 className="font-serif text-lg font-medium text-[#241A16]">
-                Descarregar Horários da Semana (Chat Inteligente)
-              </h2>
-              <p className="text-xs text-[#82706A]">
-                Escreva seus horários do jeito que você fala. O assistente organiza tudo e coloca na sua agenda!
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-4 flex flex-col md:flex-row gap-3">
-            <textarea
-              rows={2}
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Exemplo: Segunda tenho às 7h e 8h30. Terça só às 14h. Sábado tô livre 8h, 9h30 e 11h"
-              className="flex-1 resize-none rounded-2xl border border-[#EFD9CE] bg-[#FBF7F4] p-3 text-sm text-[#241A16] outline-none placeholder:text-[#B7A79F] focus:border-[#B06A47] focus:bg-white transition-colors"
-            />
-            <button
-              type="button"
-              disabled={!chatInput.trim()}
-              onClick={handleProcessChat}
-              className="self-end md:self-stretch rounded-2xl bg-[#B06A47] px-6 py-2 text-sm font-medium text-white transition-colors hover:bg-[#8A4F34] disabled:bg-[#D6BCAC]"
-            >
-              Organizar Horários ⚡
-            </button>
-          </div>
-
-          {/* Resultado Interpretado do Chat */}
-          {parsedPlans && (
-            <div className="mt-4 rounded-2xl border border-[#B06A47]/30 bg-[#FBF1EC] p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#8A4F34]">
-                  ✓ Horários Identificados pelo Assistente:
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setParsedPlans(null)}
-                  className="text-xs text-[#82706A] hover:text-[#241A16]"
-                >
-                  Cancelar
-                </button>
+        {CHAT_IA_ATIVO && (
+          <section className="mb-8 rounded-3xl border border-[#EFD9CE] bg-white p-6 shadow-sm">
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-9 w-9 place-items-center rounded-2xl bg-[#F3DFD4] text-lg">
+                💬
+              </span>
+              <div>
+                <h2 className="font-serif text-lg font-medium text-[#241A16]">
+                  Descarregar Horários da Semana (Chat Inteligente)
+                </h2>
+                <p className="text-xs text-[#82706A]">
+                  Escreva seus horários do jeito que você fala. O assistente organiza tudo e coloca na sua agenda!
+                </p>
               </div>
+            </div>
 
-              <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
-                {parsedPlans.map((plan) => (
-                  <div key={plan.date} className="rounded-xl bg-white p-3.5 border border-[#EFD9CE] shadow-2xs">
-                    <div className="flex items-center justify-between">
-                      <p className="font-serif text-sm capitalize text-[#241A16] font-medium">{plan.dayLabel}</p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setParsedPlans((prev) => {
-                            if (!prev) return null;
-                            const filtered = prev.filter((p) => p.date !== plan.date);
-                            return filtered.length > 0 ? filtered : null;
-                          });
-                        }}
-                        title="Remover esta data da prévia"
-                        className="text-xs text-red-500 hover:text-red-700 font-bold px-1.5 py-0.5 rounded hover:bg-red-50 transition-colors"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                    <div className="mt-2 space-y-1.5">
-                      {plan.items.map((item) => (
-                        <div key={item.time} className="flex flex-col rounded-lg bg-[#FBF7F4] p-2 border border-[#EFD9CE]/60">
+            <div className="mt-4 flex flex-col md:flex-row gap-3">
+              <textarea
+                rows={2}
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="Exemplo: 'quantos atendimentos tenho semana que vem?' ou 'Segunda tenho às 7h e 8h30. Terça 14h Carol volume russo'"
+                className="flex-1 resize-none rounded-2xl border border-[#EFD9CE] bg-[#FBF7F4] p-3 text-sm text-[#241A16] outline-none placeholder:text-[#B7A79F] focus:border-[#B06A47] focus:bg-white transition-colors"
+              />
+              <button
+                type="button"
+                disabled={!chatInput.trim() || isChatAiLoading}
+                onClick={handleProcessChat}
+                className="self-end md:self-stretch flex items-center justify-center gap-2 rounded-2xl bg-[#B06A47] px-6 py-2 text-sm font-medium text-white transition-colors hover:bg-[#8A4F34] disabled:bg-[#D6BCAC]"
+              >
+                {isChatAiLoading ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    <span>Processando...</span>
+                  </>
+                ) : (
+                  <span>Enviar / Organizar ⚡</span>
+                )}
+              </button>
+            </div>
+
+            {/* Resposta em Texto da IA (Perguntas ou Avisos) */}
+            {chatTextResponse && (
+              <div className="mt-4 rounded-2xl border border-[#B06A47]/30 bg-[#FDF9F6] p-4 shadow-xs animate-fadeIn">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="grid h-6 w-6 place-items-center rounded-lg bg-[#F3DFD4] text-xs">
+                      💡
+                    </span>
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[#8A4F34]">
+                      Resposta do Assistente:
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setChatTextResponse(null)}
+                    className="text-xs text-[#82706A] hover:text-[#241A16] font-medium"
+                  >
+                    Fechar ✕
+                  </button>
+                </div>
+                <div className="mt-2.5 text-sm text-[#241A16] leading-relaxed whitespace-pre-line">
+                  {chatTextResponse}
+                </div>
+              </div>
+            )}
+
+            {/* Resultado Interpretado do Chat (Prévia de Atendimentos) */}
+            {proposedAppointments && proposedAppointments.length > 0 && (
+              <div className="mt-4 rounded-2xl border border-[#B06A47]/30 bg-[#FBF1EC] p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#8A4F34]">
+                    ✓ Atendimentos Identificados pelo Assistente:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setProposedAppointments(null)}
+                    className="text-xs text-[#82706A] hover:text-[#241A16]"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+
+                <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+                  {proposedAppointments.map((app, idx) => (
+                    <div
+                      key={`${app.date}-${app.startTime}-${idx}`}
+                      className="rounded-xl bg-white p-3.5 border border-[#EFD9CE] shadow-2xs flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between border-b border-[#EFD9CE]/60 pb-2">
+                          <p className="font-serif text-xs capitalize text-[#241A16] font-medium">
+                            {app.dayLabel}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setProposedAppointments((prev) => {
+                                if (!prev) return null;
+                                const filtered = prev.filter((_, i) => i !== idx);
+                                return filtered.length > 0 ? filtered : null;
+                              });
+                            }}
+                            title="Remover este atendimento da prévia"
+                            className="text-xs text-red-500 hover:text-red-700 font-bold px-1.5 py-0.5 rounded hover:bg-red-50 transition-colors"
+                          >
+                            ✕
+                          </button>
+                        </div>
+
+                        <div className="mt-2.5 space-y-1.5">
                           <div className="flex items-center justify-between">
-                            <span className="font-mono text-sm font-bold text-[#241A16]">{item.time}</span>
+                            <span className="font-mono text-sm font-bold text-[#241A16]">
+                              {app.startTime} às {app.endTime}
+                            </span>
                             <span
                               className={`rounded-full px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wider ${
-                                item.status === "booked"
+                                app.status === "booked"
                                   ? "bg-[#B06A47] text-white"
-                                  : "bg-emerald-100 text-emerald-800"
+                                  : "bg-amber-100 text-amber-800"
                               }`}
                             >
-                              {item.status === "booked" ? "Ocupado (Atendendo)" : "Livre no site"}
+                              {app.status === "booked" ? "Agendamento" : "Bloqueio"}
                             </span>
                           </div>
-                          {item.notes && (
-                            <span className="mt-1 text-[0.7rem] text-[#6A574E] italic">
-                              📝 {item.notes}
-                            </span>
-                          )}
-                          {item.clientName && item.clientName !== "Cliente" && (
-                            <span className="text-[0.7rem] text-[#82706A]">
-                              👤 Cliente: <strong>{item.clientName}</strong>
-                            </span>
+
+                          <div className="pt-1">
+                            <p className="text-xs font-semibold text-[#241A16] flex items-center gap-1.5">
+                              <span className="text-[#8A4F34]">👤</span> {app.clientName}
+                            </p>
+                            <p className="text-xs text-[#6A574E] flex items-center gap-1.5 mt-0.5">
+                              <span className="text-[#8A4F34]">✨</span> {app.serviceName}
+                            </p>
+                          </div>
+
+                          {app.notes && (
+                            <p className="mt-1 text-[0.7rem] text-[#82706A] italic">
+                              📝 {app.notes}
+                            </p>
                           )}
                         </div>
-                      ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
 
-              <div className="mt-4 flex justify-end">
-                <button
-                  type="button"
-                  onClick={handleConfirmChatPlans}
-                  className="rounded-full bg-emerald-700 px-6 py-2.5 text-xs font-semibold text-white shadow-md hover:bg-emerald-800 transition-colors"
-                >
-                  ✓ Confirmar e Aplicar na Agenda Pública
-                </button>
+                <div className="mt-4 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleConfirmChatPlans}
+                    className="rounded-full bg-emerald-700 px-6 py-2.5 text-xs font-semibold text-white shadow-md hover:bg-emerald-800 transition-colors"
+                  >
+                    ✓ Confirmar e Aplicar na Agenda Pública
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
-        </section>
+            )}
+          </section>
+        )}
 
         {/* Resumo do Dia */}
         <div className="mb-8 grid gap-4 sm:grid-cols-3">
@@ -685,15 +846,15 @@ export default function AdminDashboardClient({
             <p className="mt-1 font-serif text-xl capitalize text-[#241A16]">{formatDisplayDate(selectedDate)}</p>
           </div>
           <div className="rounded-3xl border border-[#EFD9CE] bg-white p-5 shadow-xs">
-            <span className="text-xs text-[#82706A] uppercase tracking-wider font-semibold">Horários Agendados</span>
+            <span className="text-xs text-[#82706A] uppercase tracking-wider font-semibold">Atendimentos Agendados</span>
             <p className="mt-1 font-serif text-2xl font-bold text-[#B06A47]">
-              {bookedCount} {bookedCount === 1 ? "horário agendado" : "horários agendados"}
+              {bookedCount} {bookedCount === 1 ? "atendimento agendado" : "atendimentos agendados"}
             </p>
           </div>
           <div className="rounded-3xl border border-[#EFD9CE] bg-white p-5 shadow-xs">
-            <span className="text-xs text-[#82706A] uppercase tracking-wider font-semibold">Vagas Livres no Site</span>
-            <p className="mt-1 font-serif text-2xl font-bold text-emerald-700">
-              {availableCount} {availableCount === 1 ? "vaga livre" : "vagas livres"}
+            <span className="text-xs text-[#82706A] uppercase tracking-wider font-semibold">Total de feedback</span>
+            <p className="mt-1 font-serif text-2xl font-bold text-[#82706A]">
+              —
             </p>
           </div>
         </div>
@@ -701,8 +862,8 @@ export default function AdminDashboardClient({
         {/* Grid: Calendário e Slots */}
         <div className="grid gap-8 lg:grid-cols-12">
 
-          {/* Calendário */}
-          <div className="rounded-3xl border border-[#EFD9CE] bg-white p-6 shadow-xs lg:col-span-5">
+          {/* Calendário (com self-start para manter altura natural) */}
+          <div className="rounded-3xl border border-[#EFD9CE] bg-white p-6 shadow-xs lg:col-span-5 self-start">
             <div className="flex items-center justify-between border-b border-[#EFD9CE]/60 pb-4">
               <div>
                 <h2 className="font-serif text-xl font-medium text-[#241A16]">
@@ -780,60 +941,263 @@ export default function AdminDashboardClient({
             </div>
 
             {/* ========================================================================= */}
-            {/* ⚡ FORMULÁRIO DE ADIÇÃO JÁ ABERTO NA TELA (SEM POPUP!) */}
+            {/* ⚡ NOVO FORMULÁRIO DE ATENDIMENTO (MODELO INÍCIO E TÉRMINO) */}
             {/* ========================================================================= */}
-            <div className="mt-5 rounded-2xl border border-[#EFD9CE] bg-[#FBF7F4] p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#8A4F34]">
-                  + Adicionar Horário neste dia:
+            <form onSubmit={handleCreateAppointment} className="mt-5 rounded-3xl border border-[#EFD9CE] bg-[#FBF7F4] p-5 shadow-xs">
+              <div className="flex items-center justify-between border-b border-[#EFD9CE]/70 pb-3">
+                <div className="flex items-center gap-2">
+                  <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#F3DFD4] text-sm">
+                    📅
+                  </span>
+                  <span className="font-serif text-sm font-semibold uppercase tracking-wider text-[#8A4F34]">
+                    Adicionar Novo Atendimento
+                  </span>
+                </div>
+                <span className="text-[0.7rem] text-[#82706A]">
+                  Campos com <span className="text-red-500 font-bold">*</span> são obrigatórios
                 </span>
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center gap-2.5">
-                <input
-                  type="time"
-                  value={newSlotTime}
-                  onChange={(e) => setNewSlotTime(e.target.value)}
-                  className="rounded-xl border border-[#EFD9CE] bg-white px-3 py-2 font-mono text-sm text-[#241A16] outline-none focus:border-[#B06A47]"
-                />
+              <div className="mt-4 space-y-3.5">
+                
+                {/* Linha 1: Nome da Cliente e Serviço */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {/* 1. NOME DA CLIENTE */}
+                  <div>
+                    <label className="block text-xs font-semibold text-[#82706A] uppercase">
+                      Nome da Cliente <span className="text-red-500 font-bold">*</span>
+                    </label>
+                    <input
+                      ref={clientNameInputRef}
+                      type="text"
+                      placeholder="Ex: Mariana Silva"
+                      value={newClientName}
+                      onChange={(e) => {
+                        setNewClientName(e.target.value);
+                        if (formErrors.clientName) {
+                          setFormErrors((prev) => ({ ...prev, clientName: false }));
+                        }
+                      }}
+                      className={`mt-1 w-full rounded-xl bg-white p-2.5 text-sm text-[#241A16] outline-none transition-all ${
+                        shakingFields.clientName
+                          ? "animate-shake border-2 border-red-500 ring-2 ring-red-200"
+                          : formErrors.clientName
+                          ? "border-2 border-red-500 ring-1 ring-red-200"
+                          : "border border-[#EFD9CE] focus:border-[#B06A47]"
+                      }`}
+                    />
+                    {formErrors.clientName && (
+                      <p className="mt-1 text-[0.7rem] font-medium text-red-600">
+                        Esse campo é obrigatório
+                      </p>
+                    )}
+                  </div>
 
-                <select
-                  value={newSlotStatus}
-                  onChange={(e) => setNewSlotStatus(e.target.value as "available" | "booked")}
-                  className="rounded-xl border border-[#EFD9CE] bg-white px-3 py-2 text-xs text-[#241A16] outline-none focus:border-[#B06A47]"
-                >
-                  <option value="available">🟢 Disponível (Livre no site)</option>
-                  <option value="booked">🔴 Já Ocupado</option>
-                </select>
+                  {/* 2. SERVIÇO */}
+                  <div>
+                    <label className="block text-xs font-semibold text-[#82706A] uppercase">
+                      Serviço <span className="text-red-500 font-bold">*</span>
+                    </label>
+                    <select
+                      ref={serviceNameSelectRef}
+                      value={newServiceName}
+                      onChange={(e) => {
+                        setNewServiceName(e.target.value);
+                        if (formErrors.serviceName) {
+                          setFormErrors((prev) => ({ ...prev, serviceName: false }));
+                        }
+                      }}
+                      className={`mt-1 w-full rounded-xl bg-white p-2.5 text-sm text-[#241A16] outline-none transition-all ${
+                        shakingFields.serviceName
+                          ? "animate-shake border-2 border-red-500 ring-2 ring-red-200"
+                          : formErrors.serviceName
+                          ? "border-2 border-red-500 ring-1 ring-red-200"
+                          : "border border-[#EFD9CE] focus:border-[#B06A47]"
+                      }`}
+                    >
+                      <option value="">Selecione o serviço...</option>
+                      {POPULAR_SERVICES.map((srv) => (
+                        <option key={srv} value={srv}>
+                          {srv}
+                        </option>
+                      ))}
+                    </select>
+                    {formErrors.serviceName && (
+                      <p className="mt-1 text-[0.7rem] font-medium text-red-600">
+                        Esse campo é obrigatório
+                      </p>
+                    )}
+                  </div>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={handleAddSlotInline}
-                  className="rounded-xl bg-[#B06A47] px-4 py-2 text-xs font-medium text-white hover:bg-[#8A4F34] transition-colors shadow-2xs"
-                >
-                  + Adicionar
-                </button>
-              </div>
+                {/* Linha 2: Data e Status */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {/* 3. DATA */}
+                  <div>
+                    <label className="block text-xs font-semibold text-[#82706A] uppercase">
+                      Data <span className="text-red-500 font-bold">*</span>
+                    </label>
+                    <input
+                      ref={dateInputRef}
+                      type="date"
+                      value={newDate}
+                      onChange={(e) => {
+                        setNewDate(e.target.value);
+                        if (formErrors.date) {
+                          setFormErrors((prev) => ({ ...prev, date: false }));
+                        }
+                      }}
+                      className={`mt-1 w-full rounded-xl bg-white p-2.5 text-sm text-[#241A16] outline-none transition-all ${
+                        shakingFields.date
+                          ? "animate-shake border-2 border-red-500 ring-2 ring-red-200"
+                          : formErrors.date
+                          ? "border-2 border-red-500 ring-1 ring-red-200"
+                          : "border border-[#EFD9CE] focus:border-[#B06A47]"
+                      }`}
+                    />
+                    {formErrors.date && (
+                      <p className="mt-1 text-[0.7rem] font-medium text-red-600">
+                        Esse campo é obrigatório
+                      </p>
+                    )}
+                  </div>
 
-              {/* Atalhos Rápidos */}
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <span className="text-[0.68rem] text-[#82706A]">Atalhos:</span>
-                {QUICK_HOURS.map((qh) => (
+                  {/* 6. STATUS */}
+                  <div>
+                    <label className="block text-xs font-semibold text-[#82706A] uppercase">
+                      Status <span className="text-red-500 font-bold">*</span>
+                    </label>
+                    <select
+                      ref={statusSelectRef}
+                      value={newStatus}
+                      onChange={(e) => {
+                        setNewStatus(e.target.value as "booked" | "blocked");
+                        if (formErrors.status) {
+                          setFormErrors((prev) => ({ ...prev, status: false }));
+                        }
+                      }}
+                      className={`mt-1 w-full rounded-xl bg-white p-2.5 text-sm text-[#241A16] outline-none transition-all ${
+                        shakingFields.status
+                          ? "animate-shake border-2 border-red-500 ring-2 ring-red-200"
+                          : formErrors.status
+                          ? "border-2 border-red-500 ring-1 ring-red-200"
+                          : "border border-[#EFD9CE] focus:border-[#B06A47]"
+                      }`}
+                    >
+                      <option value="booked">🔴 Ocupado (Agendamento)</option>
+                      <option value="blocked">⚪ Bloqueado (Indisponível)</option>
+                    </select>
+                    {formErrors.status && (
+                      <p className="mt-1 text-[0.7rem] font-medium text-red-600">
+                        Esse campo é obrigatório
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Linha 3: Horários lado a lado (4. Começa | 5. Termina) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {/* 4. COMEÇA */}
+                  <div>
+                    <label className="block text-xs font-semibold text-[#82706A] uppercase">
+                      Começa <span className="text-red-500 font-bold">*</span>
+                    </label>
+                    <select
+                      ref={startTimeSelectRef}
+                      value={newStartTime}
+                      onChange={(e) => handleStartTimeChange(e.target.value)}
+                      className={`mt-1 w-full rounded-xl bg-white p-2.5 font-mono text-sm text-[#241A16] outline-none transition-all ${
+                        shakingFields.startTime
+                          ? "animate-shake border-2 border-red-500 ring-2 ring-red-200"
+                          : formErrors.startTime
+                          ? "border-2 border-red-500 ring-1 ring-red-200"
+                          : "border border-[#EFD9CE] focus:border-[#B06A47]"
+                      }`}
+                    >
+                      <option value="">Selecione o início...</option>
+                      {ALL_START_TIMES.map((time) => (
+                        <option key={time} value={time}>
+                          {time}
+                        </option>
+                      ))}
+                    </select>
+                    {formErrors.startTime && (
+                      <p className="mt-1 text-[0.7rem] font-medium text-red-600">
+                        Esse campo é obrigatório
+                      </p>
+                    )}
+                  </div>
+
+                  {/* 5. TERMINA */}
+                  <div>
+                    <label className="block text-xs font-semibold text-[#82706A] uppercase">
+                      Termina <span className="text-red-500 font-bold">*</span>
+                    </label>
+                    <select
+                      ref={endTimeSelectRef}
+                      value={newEndTime}
+                      onChange={(e) => handleEndTimeChange(e.target.value)}
+                      className={`mt-1 w-full rounded-xl bg-white p-2.5 font-mono text-sm text-[#241A16] outline-none transition-all ${
+                        shakingFields.endTime
+                          ? "animate-shake border-2 border-red-500 ring-2 ring-red-200"
+                          : formErrors.endTime
+                          ? "border-2 border-red-500 ring-1 ring-red-200"
+                          : "border border-[#EFD9CE] focus:border-[#B06A47]"
+                      }`}
+                    >
+                      <option value="">
+                        {newStartTime ? "Selecione o término..." : "Escolha o início primeiro"}
+                      </option>
+                      {availableEndTimes.map((time) => (
+                        <option key={time} value={time}>
+                          {time}
+                        </option>
+                      ))}
+                    </select>
+                    {formErrors.endTime && (
+                      <p className="mt-1 text-[0.7rem] font-medium text-red-600">
+                        Esse campo é obrigatório
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Linha 4: 7. Telefone (OPCIONAL) */}
+                <div>
+                  <label className="block text-xs font-semibold text-[#82706A] uppercase">
+                    Telefone / WhatsApp <span className="font-normal text-[0.68rem] text-[#A89891] lowercase">(opcional)</span>
+                  </label>
+                  <input
+                    type="tel"
+                    placeholder="(11) 98765-4321"
+                    value={newClientPhone}
+                    onChange={(e) => setNewClientPhone(formatPhoneBR(e.target.value))}
+                    className="mt-1 w-full rounded-xl border border-[#EFD9CE] bg-white p-2.5 text-sm text-[#241A16] outline-none focus:border-[#B06A47]"
+                  />
+                </div>
+
+                {/* Botão de Gravação */}
+                <div className="pt-2 flex justify-end">
                   <button
-                    key={qh}
-                    type="button"
-                    onClick={() => setNewSlotTime(qh)}
-                    className={`rounded-md px-2 py-0.5 font-mono text-[0.68rem] transition-colors ${
-                      newSlotTime === qh
-                        ? "bg-[#B06A47] text-white"
-                        : "bg-white border border-[#EFD9CE] text-[#8A4F34] hover:bg-[#F3DFD4]"
-                    }`}
+                    type="submit"
+                    disabled={isPending}
+                    className="rounded-2xl bg-[#B06A47] px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#8A4F34] disabled:bg-[#D6BCAC] flex items-center gap-2"
                   >
-                    {qh}
+                    {isPending ? (
+                      <>
+                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                        <span>Salvando atendimento...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>+ Salvar Atendimento</span>
+                      </>
+                    )}
                   </button>
-                ))}
+                </div>
+
               </div>
-            </div>
+            </form>
 
             {/* Lista dos Horários do Dia */}
             {isPending ? (
@@ -889,18 +1253,16 @@ export default function AdminDashboardClient({
                   </div>
                 </div>
 
-                {/* LISTA DOS HORÁRIOS / ATENDIMENTOS AGRUPADOS */}
+                {/* LISTA DOS ATENDIMENTOS */}
                 {groupedSlotCards.map((group) => {
                   const isBooked = group.status === "booked";
                   const isBlocked = group.status === "blocked";
-                  const isMultiSlot = group.timeSlots.length > 1;
-                  const isSelected = group.timeSlots.every((t) => selectedSlotTimes.includes(t));
-                  const isPartiallySelected = !isSelected && group.timeSlots.some((t) => selectedSlotTimes.includes(t));
+                  const isSelected = selectedSlotTimes.includes(group.id);
 
                   return (
                     <div
                       key={group.id}
-                      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border p-4 transition-all ${
+                      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border p-4 transition-all ${
                         isSelected
                           ? "border-[#B06A47] ring-2 ring-[#B06A47]/30 bg-[#FFF6F0]"
                           : isBooked
@@ -910,25 +1272,25 @@ export default function AdminDashboardClient({
                           : "border-[#EFD9CE] bg-white"
                       }`}
                     >
-                      <div className="flex items-start sm:items-center gap-3">
-                        {/* Checkbox de seleção (seleciona todos os slots do atendimento) */}
+                      <div className="flex items-start gap-3 flex-1 min-w-0">
+                        {/* Checkbox de seleção do atendimento */}
                         <input
                           type="checkbox"
                           checked={isSelected}
-                          ref={(el) => {
-                            if (el) el.indeterminate = isPartiallySelected;
-                          }}
                           onChange={() => handleToggleSelectGroup(group)}
-                          className="mt-1 sm:mt-0 h-4 w-4 rounded border-[#EFD9CE] accent-[#B06A47] cursor-pointer shrink-0"
+                          className="mt-1 h-4 w-4 rounded border-[#EFD9CE] accent-[#B06A47] cursor-pointer shrink-0"
                         />
 
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2.5">
-                            <span className="font-mono text-base sm:text-lg font-bold text-[#241A16]">
-                              {isMultiSlot
-                                ? `Começa ${group.startTime} acaba ${group.endTime}`
-                                : group.startTime}
-                            </span>
+                        <div className="flex-1 min-w-0">
+                          {/* 1. Nome da cliente em destaque, maior que o resto + Badge de Status */}
+                          <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2.5">
+                            <h3 className="font-serif text-lg font-bold text-[#241A16] leading-tight truncate">
+                              {isBooked
+                                ? (group.clientName || "Cliente")
+                                : isBlocked
+                                ? "Horário Bloqueado"
+                                : "Horário Livre"}
+                            </h3>
                             <span
                               className={`rounded-full px-2.5 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wider ${
                                 isBooked
@@ -938,15 +1300,8 @@ export default function AdminDashboardClient({
                                   : "bg-emerald-100 text-emerald-800"
                               }`}
                             >
-                              {isBooked ? "Ocupado" : isBlocked ? "Bloqueado" : "Disponível"}
+                              {isBooked ? "Ocupado" : isBlocked ? "Bloqueado" : "Livre"}
                             </span>
-
-                            {isMultiSlot && (
-                              <span className="rounded-full bg-[#F3DFD4] px-2.5 py-0.5 text-[0.68rem] font-bold text-[#8A4F34]">
-                                {group.durationText}
-                              </span>
-                            )}
-
                             {group.isCustom && (
                               <span className="rounded-full bg-[#F3DFD4] px-2 py-0.5 text-[0.62rem] font-medium text-[#8A4F34]">
                                 Personalizado
@@ -954,22 +1309,31 @@ export default function AdminDashboardClient({
                             )}
                           </div>
 
-                          {isBooked && (group.clientName || group.serviceName) && (
-                            <div className="mt-1.5 text-xs text-[#6A574E]">
-                              {group.clientName && <span>👤 <strong>{group.clientName}</strong> </span>}
-                              {group.serviceName && <span>• <em>{group.serviceName}</em></span>}
-                            </div>
-                          )}
+                          {/* 2. Serviço */}
+                          <p className="mt-0.5 text-xs font-medium text-[#8A4F34]">
+                            {isBooked
+                              ? (group.serviceName || "Atendimento")
+                              : isBlocked
+                              ? "Indisponível para agendamento"
+                              : "Disponível no site"}
+                          </p>
 
-                          {group.notes && (
-                            <div className="mt-1 text-[0.7rem] text-[#82706A] italic">
-                              📝 {group.notes}
-                            </div>
-                          )}
+                          {/* 3. Horário à esquerda e Duração alinhada à direita na mesma linha */}
+                          <div className="mt-2.5 flex items-center justify-between gap-4 border-t border-[#EFD9CE]/60 pt-2 text-xs text-[#6A574E] font-mono">
+                            <span>
+                              Horário: {group.endTime ? `das ${group.startTime} às ${group.endTime}` : group.startTime}
+                            </span>
+                            {group.durationText && (
+                              <span className="font-bold text-[#8A4F34]">
+                                {group.durationText}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 self-end sm:self-center">
+                      {/* Botões de Ação */}
+                      <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
                         <button
                           type="button"
                           onClick={() => handleToggleGroup(group)}
@@ -993,7 +1357,7 @@ export default function AdminDashboardClient({
                         <button
                           type="button"
                           onClick={() => handleDeleteGroup(group)}
-                          title={isMultiSlot ? "Excluir este atendimento" : "Excluir este horário"}
+                          title="Excluir este atendimento"
                           className="grid h-8 w-8 place-items-center rounded-full text-red-600 hover:bg-red-50 transition-colors"
                         >
                           🗑️
@@ -1016,7 +1380,7 @@ export default function AdminDashboardClient({
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-[#EFD9CE]">
             <div className="flex items-center justify-between border-b border-[#EFD9CE]/60 pb-3">
               <h4 className="font-serif text-lg text-[#241A16]">
-                Editar Horário das {editingSlot.timeSlot}
+                Editar Atendimento ({editingSlot.startTime || editingSlot.timeSlot} às {editingSlot.endTime || editingSlot.timeSlot})
               </h4>
               <button
                 type="button"
@@ -1031,16 +1395,15 @@ export default function AdminDashboardClient({
               <div>
                 <label className="block text-xs font-semibold text-[#82706A] uppercase">Status</label>
                 <select
-                  value={editingSlot.status}
+                  value={editingSlot.status === "blocked" ? "blocked" : "booked"}
                   onChange={(e) =>
                     setEditingSlot({
                       ...editingSlot,
-                      status: e.target.value as "available" | "booked" | "blocked",
+                      status: e.target.value as "booked" | "blocked",
                     })
                   }
                   className="mt-1 w-full rounded-xl border border-[#EFD9CE] bg-white p-2.5 text-sm text-[#241A16] outline-none focus:border-[#B06A47]"
                 >
-                  <option value="available">🟢 Disponível (Livre no site)</option>
                   <option value="booked">🔴 Ocupado (Marcado com cliente)</option>
                   <option value="blocked">⚪ Bloqueado (Indisponível)</option>
                 </select>
@@ -1089,17 +1452,6 @@ export default function AdminDashboardClient({
                     </button>
                   ))}
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#82706A] uppercase">Anotações Internas</label>
-                <textarea
-                  rows={2}
-                  placeholder="Ex: Manutenção de 15 dias, primeira sessão..."
-                  value={editingSlot.notes || ""}
-                  onChange={(e) => setEditingSlot({ ...editingSlot, notes: e.target.value })}
-                  className="mt-1 w-full resize-none rounded-xl border border-[#EFD9CE] bg-white p-2.5 text-sm text-[#241A16] outline-none focus:border-[#B06A47]"
-                />
               </div>
             </div>
 

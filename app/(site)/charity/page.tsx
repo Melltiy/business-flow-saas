@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { FEATURES } from "@/lib/features";
 
 export const metadata: Metadata = {
   title: "Caridade | Studio Flávia Viana",
@@ -51,6 +53,10 @@ function Balloon({ color, scale }: { color: string; scale: number }) {
 }
 
 export default function Charity() {
+  if (!FEATURES.CHARITY) {
+    notFound();
+  }
+
   return (
     <>
       <div className="relative overflow-hidden bg-gradient-to-b from-[#FFEDD9] via-[#FFE0E0] to-[#FBF7F4] px-6 pb-20 pt-24">

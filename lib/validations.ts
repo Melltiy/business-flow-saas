@@ -66,3 +66,73 @@ export type ScheduleUpdateInput = {
   serviceName?: string;
   notes?: string;
 };
+
+export const time30MinSchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):(00|30)$/, { message: "O horário deve ter minutos :00 ou :30." });
+
+export const adminAppointmentStatusSchema = z.enum(["booked", "blocked"], {
+  message: "Status inválido. Deve ser 'booked' ou 'blocked'.",
+});
+
+export const createScheduleAdminSchema = z
+  .object({
+    date: dateStringSchema,
+    startTime: time30MinSchema,
+    endTime: time30MinSchema,
+    status: adminAppointmentStatusSchema,
+    clientName: z
+      .string()
+      .min(1, "Nome da cliente é obrigatório.")
+      .max(150, "O nome do cliente deve ter no máximo 150 caracteres.")
+      .transform((val) => sanitizeText(val, 150)),
+    serviceName: z
+      .string()
+      .min(1, "Serviço é obrigatório.")
+      .max(100, "Nome do serviço muito longo.")
+      .transform((val) => sanitizeText(val, 100)),
+    clientPhone: z
+      .string()
+      .max(30, "Telefone inválido.")
+      .optional()
+      .transform((val) => (val ? sanitizeText(val, 30) : undefined)),
+  })
+  .refine(
+    (data) => {
+      const [sh, sm] = data.startTime.split(":").map(Number);
+      const [eh, em] = data.endTime.split(":").map(Number);
+      const startMins = sh * 60 + sm;
+      const endMins = eh * 60 + em;
+      return endMins > startMins;
+    },
+    {
+      message: "O horário de término deve ser posterior ao início.",
+      path: ["endTime"],
+    }
+  );
+
+export type CreateScheduleAdminInput = z.infer<typeof createScheduleAdminSchema>;
+
+export const updateScheduleAdminSchema = z.object({
+  id: z.string().uuid("ID de agendamento inválido."),
+  clientName: z
+    .string()
+    .min(1, "Nome da cliente é obrigatório.")
+    .max(150, "O nome do cliente deve ter no máximo 150 caracteres.")
+    .transform((val) => sanitizeText(val, 150)),
+  serviceName: z
+    .string()
+    .min(1, "Serviço é obrigatório.")
+    .max(100, "Nome do serviço muito longo.")
+    .transform((val) => sanitizeText(val, 100)),
+  status: adminAppointmentStatusSchema,
+  clientPhone: z
+    .string()
+    .max(30, "Telefone inválido.")
+    .optional()
+    .transform((val) => (val ? sanitizeText(val, 30) : undefined)),
+});
+
+export type UpdateScheduleAdminInput = z.infer<typeof updateScheduleAdminSchema>;
+
+

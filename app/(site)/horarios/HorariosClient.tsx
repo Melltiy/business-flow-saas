@@ -3,6 +3,8 @@
 import { useState, useTransition, useRef, useEffect } from "react";
 import { fetchPublicDaySchedule } from "./actions";
 import { PublicSlot } from "@/lib/db-schedule";
+import { getSaoPauloNow, isSlotInPast, SaoPauloDateTime } from "@/lib/date-utils";
+import { aviso } from "@/lib/alerts";
 
 const PHONE = "5511952031075";
 
@@ -87,6 +89,17 @@ function calculateEndTime(startTime: string, durationMinutes: number): string {
   return `${String(endH).padStart(2, "0")}:${String(endM).padStart(2, "0")}`;
 }
 
+function getClosingTimeForDate(dateStr: string): string {
+  const [year, month, day] = dateStr.split("-").map(Number);
+  const d = new Date(year, month - 1, day);
+  return d.getDay() === 6 ? "13:00" : "22:00";
+}
+
+function timeToMinutes(t: string): number {
+  const [h, m] = t.split(":").map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
 export default function HorariosClient({
   initialDate,
   initialSlots,
@@ -129,6 +142,43 @@ export default function HorariosClient({
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, []);
+
+  // Relógio reativo no fuso horário oficial de São Paulo
+  const [saoPauloNow, setSaoPauloNow] = useState<SaoPauloDateTime>(() => getSaoPauloNow());
+
+  useEffect(() => {
+    const updateTime = () => {
+      setSaoPauloNow(getSaoPauloNow());
+    };
+
+    // Atualiza periodicamente para reagir a viradas de minuto/hora
+    const timer = setInterval(updateTime, 30000);
+
+    // Atualiza imediatamente quando a cliente volta para a aba ou foca na janela
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        updateTime();
+      }
+    };
+    window.addEventListener("focus", updateTime);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", updateTime);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
+
+  // Se a cliente selecionou um horário e ele expirou enquanto estava na tela, limpa e avisa
+  useEffect(() => {
+    if (selectedTime && isSlotInPast(selectedTime, selectedDate, saoPauloNow)) {
+      const expired = selectedTime;
+      setSelectedTime("");
+      setSelectedServiceId("");
+      aviso(`O horário das ${expired} expirou. Escolha outro horário.`);
+    }
+  }, [saoPauloNow, selectedTime, selectedDate]);
 
   // Mês e ano de exibição no calendário
   const [currentYear, setCurrentYear] = useState<number>(() => Number(initialDate.split("-")[0]));
@@ -183,7 +233,7 @@ export default function HorariosClient({
     });
   }
 
-  const todayStr = toDateString(new Date());
+  const todayStr = saoPauloNow.dateStr;
 
   for (let day = 1; day <= daysInMonth; day++) {
     const dStr = `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
@@ -213,17 +263,17 @@ export default function HorariosClient({
         )}`
       : "#";
 
-  const availableCount = slots.filter((s) => s.available).length;
+  const closingTime = getClosingTimeForDate(selectedDate);
+  const availableCount = slots.filter(
+    (s) => s.available && s.time !== closingTime && !isSlotInPast(s.time, selectedDate, saoPauloNow)
+  ).length;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 md:py-16">
       
       {/* Título & Descrição */}
       <div className="mb-10 text-center">
-        <span className="inline-block rounded-full bg-[#F3DFD4] px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-[#8A4F34]">
-          Agenda em Tempo Real
-        </span>
-        <h1 className="mt-3 font-serif text-3xl text-[#241A16] sm:text-4xl md:text-5xl">
+        <h1 className="font-serif text-3xl text-[#241A16] sm:text-4xl md:text-5xl">
           Consulte os Horários Disponíveis
         </h1>
         <p className="mx-auto mt-4 max-w-2xl text-base text-[#6A574E] sm:text-lg">
@@ -232,10 +282,10 @@ export default function HorariosClient({
       </div>
 
       {/* Grid Principal: Calendário na Esquerda + Seleção por Dropdown na Direita */}
-      <div className="grid gap-8 lg:grid-cols-12">
+      <div className="grid gap-8 lg:grid-cols-12 items-start">
 
         {/* Coluna da Esquerda: Calendário para Selecionar o Dia */}
-        <div className="rounded-3xl border border-[#EFD9CE] bg-white p-6 shadow-sm sm:p-8 lg:col-span-7">
+        <div className="rounded-3xl border border-[#EFD9CE] bg-white p-6 shadow-sm sm:p-8 lg:col-span-7 self-start">
           
           <div className="flex items-center justify-between border-b border-[#EFD9CE]/60 pb-5">
             <div>
@@ -313,25 +363,10 @@ export default function HorariosClient({
             })}
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-6 border-t border-[#EFD9CE]/60 pt-4 text-xs text-[#6A574E]">
-            <div className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded-full bg-[#B06A47]" />
-              <span>Data selecionada</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded-full bg-[#FBF7F4] border border-[#EFD9CE]" />
-              <span>Dia com atendimento</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded-full bg-[#FDFBF9] border border-[#D6BCAC]/40" />
-              <span>Data passada</span>
-            </div>
-          </div>
-
         </div>
 
-        {/* Coluna da Direita: Fluxo Exclusivo de Dropdowns & Confirmação */}
-        <div className="flex flex-col justify-between rounded-3xl border border-[#EFD9CE] bg-[#FBF1EC] p-6 shadow-sm sm:p-8 lg:col-span-5">
+        {/* Coluna da Direita: Fluxo Exclusivo de Dropdowns & Confirmação (cresce dinamicamente) */}
+        <div className="rounded-3xl border border-[#EFD9CE] bg-[#FBF1EC] p-6 shadow-sm sm:p-8 lg:col-span-5 self-start">
           
           <div>
             <div className="border-b border-[#EFD9CE] pb-4">
@@ -398,6 +433,7 @@ export default function HorariosClient({
                   <button
                     type="button"
                     onClick={() => {
+                      setSaoPauloNow(getSaoPauloNow());
                       setIsTimeDropdownOpen((prev) => !prev);
                       setIsServiceDropdownOpen(false);
                     }}
@@ -448,32 +484,81 @@ export default function HorariosClient({
                       <div className="custom-scrollbar max-h-56 overflow-y-auto p-2 space-y-1.5">
                         {slots.map((slot) => {
                           const isSelected = selectedTime === slot.time;
+                          const isClosingSlot = slot.time === closingTime;
+                          const isPastSlot = isSlotInPast(slot.time, selectedDate, saoPauloNow);
+                          const isClickable = slot.available && !isClosingSlot && !isPastSlot;
+
+                          if (isClosingSlot && slot.available) {
+                            return (
+                              <button
+                                key={slot.time}
+                                type="button"
+                                disabled={true}
+                                className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition-all text-left cursor-not-allowed bg-[#FAF7F5] opacity-75"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="font-mono text-sm text-[#82706A]">
+                                    {slot.time}
+                                  </span>
+                                </div>
+                                <span className="rounded-full bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 text-[0.68rem] font-medium text-amber-800">
+                                  Fechamento do prédio
+                                </span>
+                              </button>
+                            );
+                          }
+
+                          if (isPastSlot) {
+                            return (
+                              <button
+                                key={slot.time}
+                                type="button"
+                                disabled={true}
+                                className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition-all text-left cursor-not-allowed bg-[#FAF7F5] opacity-60"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="font-mono text-sm line-through text-[#B5A8A0]">
+                                    {slot.time}
+                                  </span>
+                                </div>
+                                {/* SEM o texto 'Indisponível' ao lado — só o risco */}
+                              </button>
+                            );
+                          }
+
                           return (
                             <button
                               key={slot.time}
                               type="button"
-                              disabled={!slot.available}
+                              disabled={!isClickable}
                               onClick={() => {
-                                if (slot.available) {
+                                if (isClickable) {
                                   setSelectedTime(slot.time);
                                   setIsTimeDropdownOpen(false);
+                                  // Se o serviço previamente selecionado ultrapassar o fechamento a partir deste novo horário, desmarcar
+                                  if (selectedService) {
+                                    const serviceEndMins = timeToMinutes(slot.time) + selectedService.durationMinutes;
+                                    if (serviceEndMins > timeToMinutes(closingTime)) {
+                                      setSelectedServiceId("");
+                                    }
+                                  }
                                 }
                               }}
                               className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition-all text-left ${
                                 isSelected
                                   ? "bg-[#B06A47] text-white font-semibold shadow-xs"
-                                  : slot.available
+                                  : isClickable
                                   ? "text-[#241A16] hover:bg-[#F3DFD4] hover:text-[#8A4F34]"
                                   : "cursor-not-allowed bg-[#FAF7F5] opacity-60"
                               }`}
                             >
                               <div className="flex items-center gap-2">
-                                <span className={`font-mono text-sm ${isSelected ? "text-white font-bold" : slot.available ? "text-[#241A16]" : "line-through text-[#B5A8A0]"}`}>
+                                <span className={`font-mono text-sm ${isSelected ? "text-white font-bold" : isClickable ? "text-[#241A16]" : "line-through text-[#B5A8A0]"}`}>
                                   {slot.time}
                                 </span>
                               </div>
 
-                              {slot.available ? (
+                              {isClickable ? (
                                 <span
                                   className={`rounded-full px-2.5 py-0.5 text-[0.68rem] font-medium transition-colors ${
                                     isSelected
@@ -484,7 +569,7 @@ export default function HorariosClient({
                                   {isSelected ? "Selecionado" : "Disponível"}
                                 </span>
                               ) : (
-                                <span className="rounded-full bg-gray-100 border border-gray-200/80 px-2.5 py-0.5 text-[0.68rem] font-medium text-gray-500 line-through">
+                                <span className="rounded-full bg-red-50 border border-red-200 px-2.5 py-0.5 text-[0.68rem] font-medium text-red-600">
                                   Indisponível
                                 </span>
                               )}
@@ -580,6 +665,29 @@ export default function HorariosClient({
                                 <div className="space-y-1">
                                   {catServices.map((srv) => {
                                     const isSelected = selectedServiceId === srv.id;
+                                    const serviceEndMins = selectedTime ? timeToMinutes(selectedTime) + srv.durationMinutes : 0;
+                                    const closingMins = timeToMinutes(closingTime);
+                                    const exceedsClosing = selectedTime ? serviceEndMins > closingMins : false;
+
+                                    if (exceedsClosing) {
+                                      return (
+                                        <button
+                                          key={srv.id}
+                                          type="button"
+                                          disabled={true}
+                                          title={`Este procedimento dura ${srv.durationLabel} e ultrapassaria o horário de fechamento do edifício (${closingTime}).`}
+                                          className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition-all text-left cursor-not-allowed bg-gray-50/80 opacity-50"
+                                        >
+                                          <span className="font-medium text-xs sm:text-sm pr-2 text-gray-400 line-through">
+                                            {srv.name}
+                                          </span>
+                                          <span className="shrink-0 rounded-full px-2 py-0.5 text-[0.65rem] font-medium bg-gray-100 text-gray-500 border border-gray-200">
+                                            Ultrapassa {closingTime} ({srv.durationLabel})
+                                          </span>
+                                        </button>
+                                      );
+                                    }
+
                                     return (
                                       <button
                                         key={srv.id}
@@ -650,7 +758,7 @@ export default function HorariosClient({
           </div>
 
           {/* Botão de Agendamento pelo WhatsApp */}
-          <div className="mt-8 border-t border-[#EFD9CE] pt-6">
+          <div className="mt-5 border-t border-[#EFD9CE] pt-4">
             {selectedTime && selectedService ? (
               <a
                 href={whatsappUrl}

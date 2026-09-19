@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 
 export const metadata: Metadata = {
   title: "Sobre | Studio Flávia Viana",
@@ -28,31 +29,42 @@ export default function About() {
 
       <div className="grid gap-12 md:grid-cols-2 md:items-center">
 
-        <div className="aspect-[4/5] rounded-[200px_200px_24px_24px] bg-gradient-to-br from-[#EFDFD5] to-[#C99C82]" />
+        <div className="relative aspect-[4/5] overflow-hidden rounded-[200px_200px_24px_24px] shadow-lg border border-[#EFD9CE]">
+          <Image
+            src="/flavia.jpg"
+            alt="Flávia Viana — Profissional Beauty"
+            fill
+            className="object-cover object-center"
+            priority
+            sizes="(max-width: 768px) 100vw, 50vw"
+          />
+        </div>
 
         <div>
           <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#B06A47]">Sobre</span>
-          <h1 className="mt-3 font-serif text-3xl text-[#241A16] md:text-4xl">Oi, eu sou a Flávia.</h1>
+          <h1 className="mt-3 font-serif text-3xl text-[#241A16] md:text-4xl">Oi, eu sou a Flávia Viana.</h1>
 
-          <p className="mt-5 text-lg leading-relaxed text-[#6A574E]">[ESPAÇO PARA A FLÁVIA: como você começou nessa profissão? O que te fez escolher cílios? Escreve do seu jeito, em primeira pessoa — 3 ou 4 linhas.]</p>
+          <p className="mt-5 text-lg leading-relaxed text-[#6A574E]">
+            Tenho 25 anos, sou paraense, mãe e empreendedora em São Paulo.
+          </p>
 
-          <p className="mt-4 text-lg leading-relaxed text-[#6A574E]">[ESPAÇO PARA A FLÁVIA: o que você mais gosta no trabalho, ou o que uma cliente sente saindo daqui.]</p>
+          <p className="mt-4 text-lg leading-relaxed text-[#6A574E]">
+            Atuo como Profissional Beauty há 4 anos, com cursos, especializações e certificações na área da beleza.
+          </p>
         </div>
 
       </div>
 
-      <div className="mt-16 grid gap-6 border-y border-[#EFD9CE] py-10 sm:grid-cols-3">
-        <div>
-          <p className="font-serif text-3xl text-[#B06A47]">[__] anos</p>
-          <p className="mt-1 text-sm text-[#82706A]">de profissão</p>
-        </div>
-        <div>
-          <p className="font-serif text-3xl text-[#B06A47]">[___]</p>
-          <p className="mt-1 text-sm text-[#82706A]">clientes atendidas</p>
-        </div>
-        <div>
-          <p className="font-serif text-3xl text-[#B06A47]">[___]</p>
-          <p className="mt-1 text-sm text-[#82706A]">alunas formadas</p>
+      <div className="mt-16 border-y border-[#EFD9CE] py-8">
+        <div className="flex flex-wrap items-center justify-around gap-6 text-center">
+          <div>
+            <p className="font-serif text-3xl text-[#B06A47]">4 anos</p>
+            <p className="mt-1 text-sm text-[#82706A]">como Profissional Beauty</p>
+          </div>
+          <div>
+            <p className="font-serif text-3xl text-[#B06A47]">Qualificação</p>
+            <p className="mt-1 text-sm text-[#82706A]">Cursos, especializações e certificações</p>
+          </div>
         </div>
       </div>
 

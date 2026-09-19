@@ -23,12 +23,23 @@ body {
   50%      { transform: translateY(-4px); }
 }
 
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
 .animate-nudge {
   animation: nudge 1.8s ease-in-out infinite;
 }
 
+.animate-shake {
+  animation: shake 400ms ease-in-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-nudge { animation: none; }
+  .animate-shake { animation: none; }
 }
 
 /* Scrollbar com a paleta Studio Flávia Viana */

@@ -4,17 +4,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { FEATURES } from "@/lib/features";
 
-const links = [
+const allLinks = [
   { href: "/#tratamentos", label: "Confira nossos Serviços" },
   { href: "/horarios", label: "Horários" },
-  { href: "/location", label: "Visite-nos" },
+  { href: "/location", label: "Localização" },
   { href: "/prices", label: "Valores" },
-  { href: "/promotions", label: "Promoções" },
-  { href: "/courses", label: "Cursos" },
+  { href: "/promotions", label: "Promoções", feature: "PROMOTIONS" as const },
+  { href: "/courses", label: "Cursos", feature: "COURSES" as const },
   { href: "/aboutUs", label: "Sobre" },
-  { href: "/charity", label: "Caridade" },
+  { href: "/charity", label: "Caridade", feature: "CHARITY" as const },
 ];
+
+const links = allLinks.filter((item) => !item.feature || FEATURES[item.feature]);
 
 const pillBase = "rounded-full border px-4 py-2 text-sm transition-colors";
 const pillOff = "border-[#E3D2C8] bg-white text-[#241A16] hover:border-[#B06A47] hover:text-[#B06A47]";

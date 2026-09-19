@@ -39,17 +39,44 @@ FOR SELECT
 TO anon, authenticated
 USING (status = 'available');
 
--- 5. VIEW PÚBLICA SEGURA (Camada Extra de Blindagem):
--- Garante que mesmo com SELECT *, colunas sensíveis (client_name, client_phone, notes) NÃO EXISTEM nessa view.
-CREATE OR REPLACE VIEW public.public_available_schedules AS
-SELECT 
-    id, 
-    date, 
-    time_slot, 
-    status,
-    created_at
-FROM public.schedules
-WHERE status = 'available';
+-- 5. VIEW PÚBLICA SEGURA (a única janela do site público para o banco):
+--
+-- Por que esta view NÃO filtra por status:
+-- A página pública monta a grade completa do prédio (07:00 às 22:00) e RISCA os horários
+-- que a Flávia já ocupou sob a regra S <= T <= E. Para riscar, ela precisa justamente enxergar as linhas
+-- 'booked' e 'blocked'. Uma view que só mostrasse as linhas 'available' faria o site
+-- exibir horários já ocupados como se estivessem livres — duas clientes marcariam no
+-- mesmo horário.
+--
+-- A blindagem aqui NÃO é esconder linhas, e sim esconder COLUNAS: client_name,
+-- client_phone e notes simplesmente não existem nesta view. Mesmo um SELECT * feito
+-- por um atacante retorna apenas id, date, time_slot e status.
+DROP VIEW IF EXISTS public.public_available_schedules;
+
+CREATE OR REPLACE VIEW public.public_schedule AS
+SELECT
+    id,
+    date,
+    time_slot,
+    status
+FROM public.schedules;
+
+-- security_invoker = off (padrão do Postgres, explicitado aqui de propósito):
+-- a view roda com os privilégios do dono, então ela enxerga todas as linhas da tabela
+-- base apesar do RLS. É isso que permite ao público saber quais horários estão ocupados,
+-- sem nunca ter acesso às colunas sensíveis.
+ALTER VIEW public.public_schedule SET (security_invoker = off);
+
+GRANT SELECT ON public.public_schedule TO anon, authenticated;
+
+-- Trancamos a tabela base para o público: o anon perde qualquer acesso direto a
+-- public.schedules e passa a enxergar o banco EXCLUSIVAMENTE pela view acima.
+-- Assim, vazar PII pela chave pública deixa de depender de escrever a query certa —
+-- passa a ser impossível, porque as colunas sensíveis não estão ao alcance do anon.
+REVOKE ALL ON public.schedules FROM anon;
+
+COMMENT ON VIEW public.public_schedule IS
+    'Única janela pública para a agenda. Expõe todas as linhas, mas apenas colunas não sensíveis.';
 
 -- 6. Comentários para documentação no Supabase
 COMMENT ON TABLE public.schedules IS 'Tabela de agenda e horários com proteção RLS de dados sensíveis.';

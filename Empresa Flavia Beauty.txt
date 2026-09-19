@@ -3,15 +3,15 @@ Flavia Beauty
 Extensão de Cílios
 
 Serviço  			Valor   		Duração
-Fox     			R$ 189,99	    	1h30
-Kim Kardashian			R$ 179,99		1h30
-Volume Brasileiro		R$ 159,99		1h30
-Volume Russo			R$ 169,99		1h30
-Volume Light			R$ 149,99		1h30
-Volume Egípcio			R$ 169,99		1h30
-Efeito Rímel			R$ 149,00		1h30
-Cílios Personalizados		A consultar		1h30
-Manutenção			R$ 99,99		1h
+Fox     			R$ 189,99	    	1h00
+Kim Kardashian			R$ 179,99		1h00
+Volume Brasileiro		R$ 159,99		1h00
+Volume Russo			R$ 169,99		1h00
+Volume Light			R$ 149,99		1h00
+Volume Egípcio			R$ 169,99		1h00
+Efeito Rímel			R$ 149,00		1h00
+Cílios Personalizados		A consultar		1h00
+Manutenção			R$ 99,99		1h00
 Remoção de Extensão de Cílios	R$ 20,00		depende 
 
 Manutenção: realizada de 15 a 20 dias após o procedimento.
@@ -41,7 +41,7 @@ Sábado: das 7h às 13h
 Domingo: não abre
 Endereço
 
-Avenida Ipiranga, 877 — República
+Condomínio Edifício Oyapock -> Avenida Ipiranga, 877 — República
 
 📍 Aproximadamente 5 minutos a pé do Metrô República.
 

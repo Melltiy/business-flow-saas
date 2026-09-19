@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import Services from "../components/Services";
-import BeforeAfter from "../components/BeforeAfter";
 import Suggestion from "../components/Suggestion";
 
 export default function Home() {
@@ -39,7 +38,6 @@ export default function Home() {
       </section>
 
       <Services />
-      <BeforeAfter />
       <Suggestion />
     </>
   );

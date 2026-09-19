@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { FEATURES } from "@/lib/features";
 
 export const metadata: Metadata = {
   title: "Cursos | Studio Flávia Viana",
@@ -51,6 +53,10 @@ const courses = [
 ];
 
 export default function Courses() {
+  if (!FEATURES.COURSES) {
+    notFound();
+  }
+
   return (
     <section className="mx-auto max-w-6xl px-6 py-16 md:py-24">
 
