@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Studio Flávia Viana",
-  description: "Estética facial em São Paulo — extensão de cílios, design de sobrancelhas, brow lamination, limpeza de pele e hydra gloss.",
+  title: "Aura Lash & Beauty Studio",
+  description: "Boutique especializada em extensão de cílios, visagismo do olhar, design de sobrancelhas e tratamentos faciais com atendimento exclusivo.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

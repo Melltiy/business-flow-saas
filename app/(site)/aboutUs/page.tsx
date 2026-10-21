@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 
 export const metadata: Metadata = {
-  title: "Sobre | Studio Flávia Viana",
-  description: "Conheça a Flávia Viana e o jeito de atender do studio: hora marcada, uma cliente por vez.",
+  title: "Sobre | Aura Lash & Beauty Studio",
+  description: "Conheça o Aura Studio e nosso atendimento exclusivo: visagismo do olhar, hora marcada e cuidado individual.",
 };
 
 const PHONE = "5511999999999";
@@ -19,7 +19,7 @@ const values = [
   },
   {
     title: "Honestidade antes da venda",
-    desc: "Se o seu cílio natural não aguenta o volume que você pediu, eu falo. Prefiro perder uma venda a entregar um resultado que vai te frustrar em duas semanas.",
+    desc: "Se o seu cílio natural não aguenta o volume que você pediu, eu falo. Priorizamos sempre a saúde e a preservação dos seus fios.",
   },
 ];
 
@@ -31,8 +31,8 @@ export default function About() {
 
         <div className="relative aspect-[4/5] overflow-hidden rounded-[200px_200px_24px_24px] shadow-lg border border-[#EFD9CE]">
           <Image
-            src="/flavia.jpg"
-            alt="Flávia Viana — Profissional Beauty"
+            src="/lash-specialist.jpg"
+            alt="Especialista em Lash Design — Aura Studio"
             fill
             className="object-cover object-center"
             priority
@@ -42,14 +42,14 @@ export default function About() {
 
         <div>
           <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#B06A47]">Sobre</span>
-          <h1 className="mt-3 font-serif text-3xl text-[#241A16] md:text-4xl">Oi, eu sou a Flávia Viana.</h1>
+          <h1 className="mt-3 font-serif text-3xl text-[#241A16] md:text-4xl">Oi, seja bem-vinda ao Aura Studio.</h1>
 
           <p className="mt-5 text-lg leading-relaxed text-[#6A574E]">
-            Tenho 25 anos, sou paraense, mãe e empreendedora em São Paulo.
+            Somos um estúdio boutique especializado em extensão de cílios, visagismo do olhar e tratamentos faciais.
           </p>
 
           <p className="mt-4 text-lg leading-relaxed text-[#6A574E]">
-            Atuo como Profissional Beauty há 4 anos, com cursos, especializações e certificações na área da beleza.
+            Atuamos com técnicas modernas, certificações de alto padrão e produtos dermatologicamente testados para entregar um resultado natural, duradouro e com máxima segurança.
           </p>
         </div>
 
@@ -58,18 +58,18 @@ export default function About() {
       <div className="mt-16 border-y border-[#EFD9CE] py-8">
         <div className="flex flex-wrap items-center justify-around gap-6 text-center">
           <div>
-            <p className="font-serif text-3xl text-[#B06A47]">4 anos</p>
-            <p className="mt-1 text-sm text-[#82706A]">como Profissional Beauty</p>
+            <p className="font-serif text-3xl text-[#B06A47]">4+ anos</p>
+            <p className="mt-1 text-sm text-[#82706A]">de experiência em Lash Design</p>
           </div>
           <div>
-            <p className="font-serif text-3xl text-[#B06A47]">Qualificação</p>
-            <p className="mt-1 text-sm text-[#82706A]">Cursos, especializações e certificações</p>
+            <p className="font-serif text-3xl text-[#B06A47]">Certificações</p>
+            <p className="mt-1 text-sm text-[#82706A]">Especializações e técnicas avançadas</p>
           </div>
         </div>
       </div>
 
       <div className="mt-16">
-        <h2 className="font-serif text-2xl text-[#241A16] md:text-3xl">Como eu trabalho</h2>
+        <h2 className="font-serif text-2xl text-[#241A16] md:text-3xl">Como trabalhamos</h2>
 
         <div className="mt-8 grid gap-8 md:grid-cols-3">
           {values.map((value) => (
@@ -84,7 +84,7 @@ export default function About() {
       <div className="mt-16 rounded-3xl bg-[#FBF1EC] p-8 text-center ring-1 ring-[#EFD9CE] md:p-12">
         <h2 className="font-serif text-2xl text-[#241A16]">Vamos marcar o seu horário?</h2>
         <p className="mx-auto mt-3 max-w-md text-[#6A574E]">Me chama no WhatsApp que a gente escolhe junto o que combina com você.</p>
-        <a href={"https://wa.me/" + PHONE} className="mt-6 inline-block rounded-full bg-[#B06A47] px-6 py-3 text-sm font-medium text-[#FFF6F0] transition-colors hover:bg-[#8A4F34]">Falar com a Flávia</a>
+        <a href={"https://wa.me/" + PHONE} className="mt-6 inline-block rounded-full bg-[#B06A47] px-6 py-3 text-sm font-medium text-[#FFF6F0] transition-colors hover:bg-[#8A4F34]">Agendar no WhatsApp</a>
       </div>
 
     </section>

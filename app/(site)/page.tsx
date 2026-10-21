@@ -9,7 +9,7 @@ export default function Home() {
       <section className="flex flex-col md:flex-row">
 
         <div className="relative min-h-[60vw] md:min-h-[70vh] md:w-1/2">
-          <Image src="/capa-hq.webp" alt="Cílios e sobrancelhas feitos no Studio Flávia Viana" fill priority unoptimized sizes="(min-width: 768px) 50vw, 100vw" className="object-cover object-center" />
+          <Image src="/capa-hq.webp" alt="Extensão de cílios e estética facial no Aura Studio" fill priority unoptimized sizes="(min-width: 768px) 50vw, 100vw" className="object-cover object-center" />
         </div>
 
         <div

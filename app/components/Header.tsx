@@ -46,10 +46,12 @@ export default function Header() {
         <div className="flex items-center justify-between px-4 sm:px-6">
 
           <Link href="/" className="flex shrink-0 items-center gap-3">
-            <Image src="/logo.png" alt="Studio Flávia Viana" width={83} height={70} priority />
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-tr from-[#B06A47] to-[#D99A7A] text-lg font-serif font-semibold text-white shadow-sm">
+              A
+            </span>
             <span className="hidden font-serif text-lg leading-tight text-[#241A16] sm:block">
-              Flávia Viana
-              <span className="block font-sans text-[0.62rem] uppercase tracking-[0.3em] text-[#82706A]">Studio</span>
+              Aura Studio
+              <span className="block font-sans text-[0.62rem] uppercase tracking-[0.25em] text-[#82706A]">Lash &amp; Beauty</span>
             </span>
           </Link>
 

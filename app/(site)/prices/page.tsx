@@ -1,42 +1,42 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Valores | Studio Flávia Viana",
-  description: "Tabela de valores dos serviços de cílios, sobrancelhas e estética facial do Studio Flávia Viana.",
+  title: "Valores | Aura Lash & Beauty Studio",
+  description: "Tabela de valores dos serviços de cílios, sobrancelhas e estética facial do Aura Studio.",
 };
 
 const categories = [
   {
     name: "Extensão de Cílios",
     items: [
-      { name: "Fox", desc: "Efeito delineado e alongado nos cantos externos", time: "1h00", price: "189,99" },
-      { name: "Kim Kardashian", desc: "Tufos espaçados com efeito desconectado e marcante", time: "1h00", price: "179,99" },
-      { name: "Volume Russo", desc: "Leques densos e preenchimento volumoso", time: "1h00", price: "169,99" },
-      { name: "Volume Egípcio", desc: "Fios em W, densidade e leveza com acabamento uniforme", time: "1h00", price: "169,99" },
-      { name: "Volume Brasileiro", desc: "Fios em Y, efeito marcante e preenchimento de falhas", time: "1h00", price: "159,99" },
-      { name: "Volume Light", desc: "Leques suaves para um resultado delicado", time: "1h00", price: "149,99" },
-      { name: "Efeito Rímel", desc: "Visual de máscara de cílios caprichada no dia a dia", time: "1h00", price: "149,00" },
-      { name: "Cílios Personalizados", desc: "Desenho e mapeamento sob medida para o seu olhar", time: "1h00", price: "A consultar" },
-      { name: "Manutenção", desc: "Realizada de 15 a 20 dias após o procedimento", time: "1h00", price: "99,99" },
-      { name: "Remoção de Extensão de Cílios", desc: "Remoção segura e cuidadosa sem danificar os fios naturais", time: "Duração variável", price: "20,00" },
+      { name: "Fox", desc: "Efeito delineado e alongado nos cantos externos", time: "1h00", price: "180,00" },
+      { name: "Kim Kardashian", desc: "Tufos espaçados com efeito desconectado e marcante", time: "1h00", price: "170,00" },
+      { name: "Volume Russo", desc: "Leques densos e preenchimento volumoso", time: "1h00", price: "170,00" },
+      { name: "Volume Egípcio", desc: "Fios em W, densidade e leveza com acabamento uniforme", time: "1h00", price: "160,00" },
+      { name: "Volume Brasileiro", desc: "Fios em Y, efeito marcante e preenchimento de falhas", time: "1h00", price: "150,00" },
+      { name: "Volume Light", desc: "Leques suaves para um resultado delicado", time: "1h00", price: "140,00" },
+      { name: "Efeito Rímel", desc: "Visual de máscara de cílios caprichada no dia a dia", time: "1h00", price: "140,00" },
+      { name: "Cílios Personalizados", desc: "Desenho e mapeamento sob medida para o seu olhar", time: "1h00", price: "Sob consulta" },
+      { name: "Manutenção", desc: "Realizada de 15 a 20 dias após o procedimento", time: "1h00", price: "90,00" },
+      { name: "Remoção de Extensão de Cílios", desc: "Remoção segura e cuidadosa sem danificar os fios naturais", time: "Duração variável", price: "30,00" },
     ],
   },
   {
     name: "Sobrancelhas",
     items: [
-      { name: "Brow Lamination", desc: "Alinhamento e volume para os fios naturais", time: "1h", price: "99,99" },
-      { name: "Design com Henna", desc: "Alinhamento, preenchimento e realce do desenho", time: "30 min", price: "49,99" },
-      { name: "Design de Sobrancelhas", desc: "Mapeamento e desenho proporcional ao formato do seu rosto", time: "30 min", price: "29,99" },
+      { name: "Brow Lamination", desc: "Alinhamento e volume para os fios naturais", time: "1h", price: "100,00" },
+      { name: "Design com Henna", desc: "Alinhamento, preenchimento e realce do desenho", time: "30 min", price: "50,00" },
+      { name: "Design de Sobrancelhas", desc: "Mapeamento e desenho proporcional ao formato do seu rosto", time: "30 min", price: "35,00" },
     ],
   },
   {
     name: "Tratamentos Faciais",
     items: [
-      { name: "Hydra Gloss", desc: "Hidratação labial profunda e regeneração com brilho", time: "1h30 por sessão", price: "150,00" },
-      { name: "Limpeza de Pele Completa", desc: "Higienização profunda, esfoliação e nutrição facial", time: "1h30", price: "Valor a definir" },
-      { name: "Limpeza de Pele com Dermaplaning", desc: "Limpeza profunda combinada com esfoliação dermaplaning", time: "1h30", price: "Valor a definir" },
-      { name: "Limpeza de Pele com Remoção de Cravos", desc: "Extração minuciosa de cravos e impurezas", time: "1h30", price: "Valor a definir" },
-      { name: "Apenas Limpeza de Pele", desc: "Higienização facial clássica e revitalização", time: "1h", price: "Valor a definir" },
+      { name: "Hydra Gloss", desc: "Hidratação labial profunda e regeneração com brilho", time: "1h30 por sessão", price: "130,00" },
+      { name: "Limpeza de Pele Completa", desc: "Higienização profunda, esfoliação e nutrição facial", time: "1h30", price: "150,00" },
+      { name: "Limpeza de Pele com Dermaplaning", desc: "Limpeza profunda combinada com esfoliação dermaplaning", time: "1h30", price: "160,00" },
+      { name: "Limpeza de Pele com Remoção de Cravos", desc: "Extração minuciosa de cravos e impurezas", time: "1h30", price: "140,00" },
+      { name: "Apenas Limpeza de Pele", desc: "Higienização facial clássica e revitalização", time: "1h", price: "120,00" },
     ],
   },
 ];

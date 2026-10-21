@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Image from "next/image";
 
 export const metadata: Metadata = {
-  title: "Localização | Studio Flávia Viana",
-  description: "Endereço e como chegar ao Studio Flávia Viana no Edifício Oyapock, República, São Paulo.",
+  title: "Localização | Aura Lash & Beauty Studio",
+  description: "Endereço e como chegar ao Aura Studio. Atendimento com hora marcada e total privacidade em São Paulo.",
 };
 
-const ADDRESS = "Avenida Ipiranga, 877 — República, São Paulo — SP";
+const ADDRESS = "Alameda dos Jardins, 450 — Jardins, São Paulo — SP";
 const MAPS = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ADDRESS)}`;
 
 export default function Localizacao() {
@@ -24,13 +24,13 @@ export default function Localizacao() {
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-[#B06A47]">Endereço</h2>
             <p className="mt-3 text-lg leading-relaxed text-[#241A16]">
-              Condomínio Edifício Oyapock<br />
-              Avenida Ipiranga, 877 — República<br />
+              Edifício Jardins Prime<br />
+              Alameda dos Jardins, 450 — Sala 42<br />
               São Paulo — SP
             </p>
             <p className="mt-2 text-sm text-[#82706A]">
-              📍 Aproximadamente 5 minutos a pé do Metrô República.<br />
-              Pontos de referência: Chopp Brahma e Drogasil.
+              📍 Apenas 5 minutos a pé da estação de metrô.<br />
+              Edifício com recepção, segurança e estacionamento conveniado.
             </p>
           </div>
 
@@ -42,8 +42,8 @@ export default function Localizacao() {
 
         <div className="relative aspect-[4/5] overflow-hidden rounded-3xl shadow-md border border-[#EFD9CE] md:aspect-auto md:min-h-[480px]">
           <Image
-            src="/fachada-edificio.jpg"
-            alt="Fachada do Condomínio Edifício Oyapock — Avenida Ipiranga, 877"
+            src="/studio-ambience.jpg"
+            alt="Ambiente acolhedor e sala de atendimento do Aura Studio"
             fill
             className="object-cover object-center"
             sizes="(max-width: 768px) 100vw, 50vw"
@@ -57,10 +57,10 @@ export default function Localizacao() {
 
         <div className="mt-5 flex items-center">
           <a
-            href="https://www.instagram.com/flaviabeautysp/"
+            href="https://instagram.com"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Instagram @flaviabeautysp"
+            aria-label="Instagram @auralashstudio"
             className="inline-flex items-center gap-2.5 rounded-full border border-[#EFD9CE] bg-[#FBF1EC] px-4 py-2 text-sm font-medium text-[#241A16] transition-colors hover:border-[#B06A47] hover:bg-[#F3DFD4] hover:text-[#8A4F34]"
           >
             <svg className="h-5 w-5 text-[#B06A47]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -68,7 +68,7 @@ export default function Localizacao() {
               <circle cx="12" cy="12" r="4" />
               <circle cx="17.3" cy="6.7" r="1.1" fill="currentColor" stroke="none" />
             </svg>
-            <span>@flaviabeautysp</span>
+            <span>@auralashstudio</span>
           </a>
         </div>
       </div>
