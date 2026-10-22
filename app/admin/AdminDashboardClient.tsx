@@ -17,6 +17,26 @@ import {
   askAdminChatAction,
 } from "./schedule-actions";
 import { sucesso, erro, confirmarExclusao } from "@/lib/alerts";
+import type { SuggestionItem } from "@/lib/db-suggestions";
+import {
+  fetchAdminSuggestionsAction,
+  deleteAdminSuggestionAction,
+} from "@/app/actions/suggestion-actions";
+
+function formatSuggestionDate(isoString: string): string {
+  try {
+    const date = new Date(isoString);
+    return date.toLocaleDateString("pt-BR", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return isoString;
+  }
+}
 
 const MONTH_NAMES = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -27,15 +47,14 @@ const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 const POPULAR_SERVICES = [
   "Extensão Fox",
-  "Extensão Kim Kardashian",
-  "Volume Brasileiro",
   "Volume Russo",
   "Volume Egípcio",
-  "Brow Lamination",
+  "Volume Brasileiro",
+  "Volume Light",
+  "Efeito Rímel",
   "Design com Henna",
-  "Hydra Gloss",
+  "Design de Sobrancelhas",
   "Limpeza de Pele",
-  "Manutenção",
 ];
 
 // Grade de 30 em 30 minutos (07:00 às 22:00)
@@ -162,11 +181,46 @@ export default function AdminDashboardClient({
   initialDate,
   initialSlots,
   initialIsOpen,
+  initialSuggestions = [],
 }: {
   initialDate: string;
   initialSlots: AdminSlotItem[];
   initialIsOpen: boolean;
+  initialSuggestions?: SuggestionItem[];
 }) {
+  const [activeTab, setActiveTab] = useState<"agenda" | "suggestions">("agenda");
+  const [suggestions, setSuggestions] = useState<SuggestionItem[]>(initialSuggestions);
+  const [isRefreshingSuggestions, setIsRefreshingSuggestions] = useState<boolean>(false);
+
+  const handleRefreshSuggestions = async () => {
+    setIsRefreshingSuggestions(true);
+    try {
+      const data = await fetchAdminSuggestionsAction();
+      setSuggestions(data);
+      sucesso("Lista de sugestões atualizada.");
+    } catch {
+      erro("Não foi possível atualizar as sugestões.");
+    } finally {
+      setIsRefreshingSuggestions(false);
+    }
+  };
+
+  const handleDeleteSuggestion = async (id: string) => {
+    const confirm = await confirmarExclusao(
+      "Excluir sugestão?",
+      "Essa opinião será removida permanentemente do painel."
+    );
+    if (!confirm) return;
+
+    const res = await deleteAdminSuggestionAction(id);
+    if (res.success) {
+      setSuggestions((prev) => prev.filter((s) => s.id !== id));
+      sucesso("Sugestão excluída com sucesso.");
+    } else {
+      erro("Erro ao excluir", res.error || "Tente novamente mais tarde.");
+    }
+  };
+
   const [selectedDate, setSelectedDate] = useState<string>(initialDate);
   const [slots, setSlots] = useState<AdminSlotItem[]>(initialSlots);
   const [isOpen, setIsOpen] = useState<boolean>(initialIsOpen);
@@ -638,18 +692,18 @@ export default function AdminDashboardClient({
   }, [isOpen, selectedDate, busySlotsSet]);
 
   return (
-    <div className="min-h-screen bg-[#FBF7F4] pb-16">
+    <div className="min-h-screen bg-[#FDF9FA] pb-16">
       
       {/* Topo do Painel */}
-      <header className="border-b border-[#EFD9CE] bg-white shadow-xs sticky top-0 z-30">
+      <header className="border-b border-[#F1D6DC] bg-white shadow-xs sticky top-0 z-30">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#B06A47] text-white font-serif font-bold">
-              FV
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#C05C74] text-white font-serif font-bold">
+              A
             </div>
             <div>
-              <h1 className="font-serif text-lg text-[#241A16] leading-tight">Studio Flávia Viana</h1>
-              <span className="text-xs text-[#82706A]">Painel de Gestão de Horários</span>
+              <h1 className="font-serif text-lg text-[#241A16] leading-tight">Aura Studio</h1>
+              <span className="text-xs text-[#8C6E78]">Painel de Gestão de Horários</span>
             </div>
           </div>
 
@@ -657,14 +711,14 @@ export default function AdminDashboardClient({
             <Link
               href="/horarios"
               target="_blank"
-              className="rounded-full border border-[#EFD9CE] bg-[#FBF7F4] px-4 py-2 text-xs font-medium text-[#8A4F34] transition-colors hover:bg-[#F3DFD4]"
+              className="rounded-full border border-[#F1D6DC] bg-[#FAF0F3] px-4 py-2 text-xs font-medium text-[#A8445B] transition-colors hover:bg-[#F9E4E8]"
             >
               👁️ Ver Site Público
             </Link>
             <form action={logoutAction}>
               <button
                 type="submit"
-                className="rounded-full border border-[#EFD9CE] bg-white px-4 py-2 text-xs font-medium text-[#241A16] transition-colors hover:border-[#B06A47] hover:text-[#B06A47]"
+                className="rounded-full border border-[#F1D6DC] bg-white px-4 py-2 text-xs font-medium text-[#241A16] transition-colors hover:border-[#C05C74] hover:text-[#C05C74]"
               >
                 Sair
               </button>
@@ -676,20 +730,62 @@ export default function AdminDashboardClient({
       {/* Conteúdo Principal */}
       <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
 
-        {/* ========================================================================= */}
-        {/* 🤖 CHAT ASSISTENTE DE HORÁRIOS (CONTROLADO PELA FLAG CHAT_IA_ATIVO) */}
-        {/* ========================================================================= */}
+        {/* Navegação entre Abas */}
+        <div className="flex items-center gap-3 border-b border-[#F1D6DC] pb-4 mb-6">
+          <button
+            type="button"
+            onClick={() => setActiveTab("agenda")}
+            className={`flex items-center gap-2 rounded-full px-5 py-2.5 text-xs sm:text-sm font-medium transition-all ${
+              activeTab === "agenda"
+                ? "bg-[#C05C74] text-white shadow-sm"
+                : "bg-white text-[#73565F] border border-[#F1D6DC] hover:border-[#C05C74] hover:text-[#C05C74]"
+            }`}
+          >
+            <span>📅</span>
+            <span>Agenda & Atendimentos</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("suggestions")}
+            className={`flex items-center gap-2 rounded-full px-5 py-2.5 text-xs sm:text-sm font-medium transition-all ${
+              activeTab === "suggestions"
+                ? "bg-[#C05C74] text-white shadow-sm"
+                : "bg-white text-[#73565F] border border-[#F1D6DC] hover:border-[#C05C74] hover:text-[#C05C74]"
+            }`}
+          >
+            <span>💡</span>
+            <span>Opiniões & Sugestões</span>
+            {suggestions.length > 0 && (
+              <span
+                className={`ml-1 rounded-full px-2 py-0.5 text-xs font-bold ${
+                  activeTab === "suggestions"
+                    ? "bg-white text-[#C05C74]"
+                    : "bg-[#FAF0F3] text-[#C05C74]"
+                }`}
+              >
+                {suggestions.length}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {activeTab === "agenda" ? (
+          <>
+            {/* ========================================================================= */}
+            {/* 🤖 CHAT ASSISTENTE DE HORÁRIOS (CONTROLADO PELA FLAG CHAT_IA_ATIVO) */}
+            {/* ========================================================================= */}
         {CHAT_IA_ATIVO && (
-          <section className="mb-8 rounded-3xl border border-[#EFD9CE] bg-white p-6 shadow-sm">
+          <section className="mb-8 rounded-3xl border border-[#F1D6DC] bg-white p-6 shadow-sm">
             <div className="flex items-center gap-2.5">
-              <span className="grid h-9 w-9 place-items-center rounded-2xl bg-[#F3DFD4] text-lg">
+              <span className="grid h-9 w-9 place-items-center rounded-2xl bg-[#F9E4E8] text-lg">
                 💬
               </span>
               <div>
                 <h2 className="font-serif text-lg font-medium text-[#241A16]">
                   Descarregar Horários da Semana (Chat Inteligente)
                 </h2>
-                <p className="text-xs text-[#82706A]">
+                <p className="text-xs text-[#8C6E78]">
                   Escreva seus horários do jeito que você fala. O assistente organiza tudo e coloca na sua agenda!
                 </p>
               </div>
@@ -701,13 +797,13 @@ export default function AdminDashboardClient({
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 placeholder="Exemplo: 'quantos atendimentos tenho semana que vem?' ou 'Segunda tenho às 7h e 8h30. Terça 14h Carol volume russo'"
-                className="flex-1 resize-none rounded-2xl border border-[#EFD9CE] bg-[#FBF7F4] p-3 text-sm text-[#241A16] outline-none placeholder:text-[#B7A79F] focus:border-[#B06A47] focus:bg-white transition-colors"
+                className="flex-1 resize-none rounded-2xl border border-[#F1D6DC] bg-[#FDF9FA] p-3 text-sm text-[#241A16] outline-none placeholder:text-[#C4A6AF] focus:border-[#C05C74] focus:bg-white transition-colors"
               />
               <button
                 type="button"
                 disabled={!chatInput.trim() || isChatAiLoading}
                 onClick={handleProcessChat}
-                className="self-end md:self-stretch flex items-center justify-center gap-2 rounded-2xl bg-[#B06A47] px-6 py-2 text-sm font-medium text-white transition-colors hover:bg-[#8A4F34] disabled:bg-[#D6BCAC]"
+                className="self-end md:self-stretch flex items-center justify-center gap-2 rounded-2xl bg-[#C05C74] px-6 py-2 text-sm font-medium text-white transition-colors hover:bg-[#A8445B] disabled:bg-[#E5BAC5]"
               >
                 {isChatAiLoading ? (
                   <>
@@ -722,20 +818,20 @@ export default function AdminDashboardClient({
 
             {/* Resposta em Texto da IA (Perguntas ou Avisos) */}
             {chatTextResponse && (
-              <div className="mt-4 rounded-2xl border border-[#B06A47]/30 bg-[#FDF9F6] p-4 shadow-xs animate-fadeIn">
+              <div className="mt-4 rounded-2xl border border-[#C05C74]/30 bg-[#FDF9FA] p-4 shadow-xs animate-fadeIn">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2">
-                    <span className="grid h-6 w-6 place-items-center rounded-lg bg-[#F3DFD4] text-xs">
+                    <span className="grid h-6 w-6 place-items-center rounded-lg bg-[#F9E4E8] text-xs">
                       💡
                     </span>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-[#8A4F34]">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[#A8445B]">
                       Resposta do Assistente:
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setChatTextResponse(null)}
-                    className="text-xs text-[#82706A] hover:text-[#241A16] font-medium"
+                    className="text-xs text-[#8C6E78] hover:text-[#241A16] font-medium"
                   >
                     Fechar ✕
                   </button>
@@ -748,15 +844,15 @@ export default function AdminDashboardClient({
 
             {/* Resultado Interpretado do Chat (Prévia de Atendimentos) */}
             {proposedAppointments && proposedAppointments.length > 0 && (
-              <div className="mt-4 rounded-2xl border border-[#B06A47]/30 bg-[#FBF1EC] p-4">
+              <div className="mt-4 rounded-2xl border border-[#C05C74]/30 bg-[#FAF0F3] p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#8A4F34]">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#A8445B]">
                     ✓ Atendimentos Identificados pelo Assistente:
                   </span>
                   <button
                     type="button"
                     onClick={() => setProposedAppointments(null)}
-                    className="text-xs text-[#82706A] hover:text-[#241A16]"
+                    className="text-xs text-[#8C6E78] hover:text-[#241A16]"
                   >
                     Cancelar
                   </button>
@@ -766,10 +862,10 @@ export default function AdminDashboardClient({
                   {proposedAppointments.map((app, idx) => (
                     <div
                       key={`${app.date}-${app.startTime}-${idx}`}
-                      className="rounded-xl bg-white p-3.5 border border-[#EFD9CE] shadow-2xs flex flex-col justify-between"
+                      className="rounded-xl bg-white p-3.5 border border-[#F1D6DC] shadow-2xs flex flex-col justify-between"
                     >
                       <div>
-                        <div className="flex items-center justify-between border-b border-[#EFD9CE]/60 pb-2">
+                        <div className="flex items-center justify-between border-b border-[#F1D6DC]/60 pb-2">
                           <p className="font-serif text-xs capitalize text-[#241A16] font-medium">
                             {app.dayLabel}
                           </p>
@@ -797,7 +893,7 @@ export default function AdminDashboardClient({
                             <span
                               className={`rounded-full px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wider ${
                                 app.status === "booked"
-                                  ? "bg-[#B06A47] text-white"
+                                  ? "bg-[#C05C74] text-white"
                                   : "bg-amber-100 text-amber-800"
                               }`}
                             >
@@ -807,15 +903,15 @@ export default function AdminDashboardClient({
 
                           <div className="pt-1">
                             <p className="text-xs font-semibold text-[#241A16] flex items-center gap-1.5">
-                              <span className="text-[#8A4F34]">👤</span> {app.clientName}
+                              <span className="text-[#A8445B]">👤</span> {app.clientName}
                             </p>
-                            <p className="text-xs text-[#6A574E] flex items-center gap-1.5 mt-0.5">
-                              <span className="text-[#8A4F34]">✨</span> {app.serviceName}
+                            <p className="text-xs text-[#73565F] flex items-center gap-1.5 mt-0.5">
+                              <span className="text-[#A8445B]">✨</span> {app.serviceName}
                             </p>
                           </div>
 
                           {app.notes && (
-                            <p className="mt-1 text-[0.7rem] text-[#82706A] italic">
+                            <p className="mt-1 text-[0.7rem] text-[#8C6E78] italic">
                               📝 {app.notes}
                             </p>
                           )}
@@ -841,19 +937,19 @@ export default function AdminDashboardClient({
 
         {/* Resumo do Dia */}
         <div className="mb-8 grid gap-4 sm:grid-cols-3">
-          <div className="rounded-3xl border border-[#EFD9CE] bg-white p-5 shadow-xs">
-            <span className="text-xs text-[#82706A] uppercase tracking-wider font-semibold">Data Selecionada</span>
+          <div className="rounded-3xl border border-[#F1D6DC] bg-white p-5 shadow-xs">
+            <span className="text-xs text-[#8C6E78] uppercase tracking-wider font-semibold">Data Selecionada</span>
             <p className="mt-1 font-serif text-xl capitalize text-[#241A16]">{formatDisplayDate(selectedDate)}</p>
           </div>
-          <div className="rounded-3xl border border-[#EFD9CE] bg-white p-5 shadow-xs">
-            <span className="text-xs text-[#82706A] uppercase tracking-wider font-semibold">Atendimentos Agendados</span>
-            <p className="mt-1 font-serif text-2xl font-bold text-[#B06A47]">
+          <div className="rounded-3xl border border-[#F1D6DC] bg-white p-5 shadow-xs">
+            <span className="text-xs text-[#8C6E78] uppercase tracking-wider font-semibold">Atendimentos Agendados</span>
+            <p className="mt-1 font-serif text-2xl font-bold text-[#C05C74]">
               {bookedCount} {bookedCount === 1 ? "atendimento agendado" : "atendimentos agendados"}
             </p>
           </div>
-          <div className="rounded-3xl border border-[#EFD9CE] bg-white p-5 shadow-xs">
-            <span className="text-xs text-[#82706A] uppercase tracking-wider font-semibold">Total de feedback</span>
-            <p className="mt-1 font-serif text-2xl font-bold text-[#82706A]">
+          <div className="rounded-3xl border border-[#F1D6DC] bg-white p-5 shadow-xs">
+            <span className="text-xs text-[#8C6E78] uppercase tracking-wider font-semibold">Total de feedback</span>
+            <p className="mt-1 font-serif text-2xl font-bold text-[#8C6E78]">
               —
             </p>
           </div>
@@ -863,26 +959,26 @@ export default function AdminDashboardClient({
         <div className="grid gap-8 lg:grid-cols-12">
 
           {/* Calendário (com self-start para manter altura natural) */}
-          <div className="rounded-3xl border border-[#EFD9CE] bg-white p-6 shadow-xs lg:col-span-5 self-start">
-            <div className="flex items-center justify-between border-b border-[#EFD9CE]/60 pb-4">
+          <div className="rounded-3xl border border-[#F1D6DC] bg-white p-6 shadow-xs lg:col-span-5 self-start">
+            <div className="flex items-center justify-between border-b border-[#F1D6DC]/60 pb-4">
               <div>
                 <h2 className="font-serif text-xl font-medium text-[#241A16]">
                   {MONTH_NAMES[currentMonth]} {currentYear}
                 </h2>
-                <p className="text-xs text-[#82706A]">Clique em um dia para gerenciar</p>
+                <p className="text-xs text-[#8C6E78]">Clique em um dia para gerenciar</p>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handlePrevMonth}
-                  className="grid h-9 w-9 place-items-center rounded-full border border-[#EFD9CE] text-[#241A16] hover:bg-[#F3DFD4]"
+                  className="grid h-9 w-9 place-items-center rounded-full border border-[#F1D6DC] text-[#241A16] hover:bg-[#F9E4E8]"
                 >
                   ‹
                 </button>
                 <button
                   type="button"
                   onClick={handleNextMonth}
-                  className="grid h-9 w-9 place-items-center rounded-full border border-[#EFD9CE] text-[#241A16] hover:bg-[#F3DFD4]"
+                  className="grid h-9 w-9 place-items-center rounded-full border border-[#F1D6DC] text-[#241A16] hover:bg-[#F9E4E8]"
                 >
                   ›
                 </button>
@@ -891,7 +987,7 @@ export default function AdminDashboardClient({
 
             <div className="mt-4 grid grid-cols-7 gap-2 text-center">
               {WEEKDAYS.map((w, idx) => (
-                <span key={w} className={`text-xs font-semibold ${idx === 0 ? "text-[#B06A47]/60" : "text-[#82706A]"}`}>
+                <span key={w} className={`text-xs font-semibold ${idx === 0 ? "text-[#C05C74]/60" : "text-[#8C6E78]"}`}>
                   {w}
                 </span>
               ))}
@@ -911,10 +1007,10 @@ export default function AdminDashboardClient({
                     onClick={() => handleSelectDate(item.dateStr)}
                     className={`flex h-10 flex-col items-center justify-center rounded-xl text-xs font-medium transition-all ${
                       isSelected
-                        ? "bg-[#B06A47] text-white shadow-sm scale-105 font-bold"
+                        ? "bg-[#C05C74] text-white shadow-sm scale-105 font-bold"
                         : item.isSunday
-                        ? "bg-[#FDFBF9] text-[#D6BCAC]"
-                        : "bg-[#FBF7F4] text-[#241A16] hover:bg-[#F3DFD4]"
+                        ? "bg-[#FDFBF9] text-[#E5BAC5]"
+                        : "bg-[#FAF0F3] text-[#241A16] hover:bg-[#F9E4E8]"
                     }`}
                   >
                     <span>{item.dayNumber}</span>
@@ -923,19 +1019,19 @@ export default function AdminDashboardClient({
               })}
             </div>
 
-            <div className="mt-6 rounded-2xl bg-[#FBF1EC] p-4 text-xs text-[#6A574E]">
+            <div className="mt-6 rounded-2xl bg-[#FAF0F3] p-4 text-xs text-[#73565F]">
               💡 <strong>Dica:</strong> Qualquer horário que você adicionar ou liberar aqui atualiza a página pública imediatamente!
             </div>
           </div>
 
           {/* Horários e Formulário Aberto */}
-          <div className="rounded-3xl border border-[#EFD9CE] bg-white p-6 shadow-xs lg:col-span-7">
+          <div className="rounded-3xl border border-[#F1D6DC] bg-white p-6 shadow-xs lg:col-span-7">
             
-            <div className="border-b border-[#EFD9CE]/60 pb-4">
+            <div className="border-b border-[#F1D6DC]/60 pb-4">
               <h3 className="font-serif text-xl text-[#241A16]">
                 Horários de {formatDisplayDate(selectedDate)}
               </h3>
-              <p className="text-xs text-[#82706A]">
+              <p className="text-xs text-[#8C6E78]">
                 Gerencie as vagas existentes ou crie novos horários de atendimento.
               </p>
             </div>
@@ -943,17 +1039,17 @@ export default function AdminDashboardClient({
             {/* ========================================================================= */}
             {/* ⚡ NOVO FORMULÁRIO DE ATENDIMENTO (MODELO INÍCIO E TÉRMINO) */}
             {/* ========================================================================= */}
-            <form onSubmit={handleCreateAppointment} className="mt-5 rounded-3xl border border-[#EFD9CE] bg-[#FBF7F4] p-5 shadow-xs">
-              <div className="flex items-center justify-between border-b border-[#EFD9CE]/70 pb-3">
+            <form onSubmit={handleCreateAppointment} className="mt-5 rounded-3xl border border-[#F1D6DC] bg-[#FAF0F3] p-5 shadow-xs">
+              <div className="flex items-center justify-between border-b border-[#F1D6DC]/70 pb-3">
                 <div className="flex items-center gap-2">
-                  <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#F3DFD4] text-sm">
+                  <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#F9E4E8] text-sm">
                     📅
                   </span>
-                  <span className="font-serif text-sm font-semibold uppercase tracking-wider text-[#8A4F34]">
+                  <span className="font-serif text-sm font-semibold uppercase tracking-wider text-[#A8445B]">
                     Adicionar Novo Atendimento
                   </span>
                 </div>
-                <span className="text-[0.7rem] text-[#82706A]">
+                <span className="text-[0.7rem] text-[#8C6E78]">
                   Campos com <span className="text-red-500 font-bold">*</span> são obrigatórios
                 </span>
               </div>
@@ -964,7 +1060,7 @@ export default function AdminDashboardClient({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {/* 1. NOME DA CLIENTE */}
                   <div>
-                    <label className="block text-xs font-semibold text-[#82706A] uppercase">
+                    <label className="block text-xs font-semibold text-[#8C6E78] uppercase">
                       Nome da Cliente <span className="text-red-500 font-bold">*</span>
                     </label>
                     <input
@@ -983,7 +1079,7 @@ export default function AdminDashboardClient({
                           ? "animate-shake border-2 border-red-500 ring-2 ring-red-200"
                           : formErrors.clientName
                           ? "border-2 border-red-500 ring-1 ring-red-200"
-                          : "border border-[#EFD9CE] focus:border-[#B06A47]"
+                          : "border border-[#F1D6DC] focus:border-[#C05C74]"
                       }`}
                     />
                     {formErrors.clientName && (
@@ -995,7 +1091,7 @@ export default function AdminDashboardClient({
 
                   {/* 2. SERVIÇO */}
                   <div>
-                    <label className="block text-xs font-semibold text-[#82706A] uppercase">
+                    <label className="block text-xs font-semibold text-[#8C6E78] uppercase">
                       Serviço <span className="text-red-500 font-bold">*</span>
                     </label>
                     <select
@@ -1012,7 +1108,7 @@ export default function AdminDashboardClient({
                           ? "animate-shake border-2 border-red-500 ring-2 ring-red-200"
                           : formErrors.serviceName
                           ? "border-2 border-red-500 ring-1 ring-red-200"
-                          : "border border-[#EFD9CE] focus:border-[#B06A47]"
+                          : "border border-[#F1D6DC] focus:border-[#C05C74]"
                       }`}
                     >
                       <option value="">Selecione o serviço...</option>
@@ -1034,7 +1130,7 @@ export default function AdminDashboardClient({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {/* 3. DATA */}
                   <div>
-                    <label className="block text-xs font-semibold text-[#82706A] uppercase">
+                    <label className="block text-xs font-semibold text-[#8C6E78] uppercase">
                       Data <span className="text-red-500 font-bold">*</span>
                     </label>
                     <input
@@ -1052,7 +1148,7 @@ export default function AdminDashboardClient({
                           ? "animate-shake border-2 border-red-500 ring-2 ring-red-200"
                           : formErrors.date
                           ? "border-2 border-red-500 ring-1 ring-red-200"
-                          : "border border-[#EFD9CE] focus:border-[#B06A47]"
+                          : "border border-[#F1D6DC] focus:border-[#C05C74]"
                       }`}
                     />
                     {formErrors.date && (
@@ -1064,7 +1160,7 @@ export default function AdminDashboardClient({
 
                   {/* 6. STATUS */}
                   <div>
-                    <label className="block text-xs font-semibold text-[#82706A] uppercase">
+                    <label className="block text-xs font-semibold text-[#8C6E78] uppercase">
                       Status <span className="text-red-500 font-bold">*</span>
                     </label>
                     <select
@@ -1081,7 +1177,7 @@ export default function AdminDashboardClient({
                           ? "animate-shake border-2 border-red-500 ring-2 ring-red-200"
                           : formErrors.status
                           ? "border-2 border-red-500 ring-1 ring-red-200"
-                          : "border border-[#EFD9CE] focus:border-[#B06A47]"
+                          : "border border-[#F1D6DC] focus:border-[#C05C74]"
                       }`}
                     >
                       <option value="booked">🔴 Ocupado (Agendamento)</option>
@@ -1099,7 +1195,7 @@ export default function AdminDashboardClient({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {/* 4. COMEÇA */}
                   <div>
-                    <label className="block text-xs font-semibold text-[#82706A] uppercase">
+                    <label className="block text-xs font-semibold text-[#8C6E78] uppercase">
                       Começa <span className="text-red-500 font-bold">*</span>
                     </label>
                     <select
@@ -1111,7 +1207,7 @@ export default function AdminDashboardClient({
                           ? "animate-shake border-2 border-red-500 ring-2 ring-red-200"
                           : formErrors.startTime
                           ? "border-2 border-red-500 ring-1 ring-red-200"
-                          : "border border-[#EFD9CE] focus:border-[#B06A47]"
+                          : "border border-[#F1D6DC] focus:border-[#C05C74]"
                       }`}
                     >
                       <option value="">Selecione o início...</option>
@@ -1130,7 +1226,7 @@ export default function AdminDashboardClient({
 
                   {/* 5. TERMINA */}
                   <div>
-                    <label className="block text-xs font-semibold text-[#82706A] uppercase">
+                    <label className="block text-xs font-semibold text-[#8C6E78] uppercase">
                       Termina <span className="text-red-500 font-bold">*</span>
                     </label>
                     <select
@@ -1142,7 +1238,7 @@ export default function AdminDashboardClient({
                           ? "animate-shake border-2 border-red-500 ring-2 ring-red-200"
                           : formErrors.endTime
                           ? "border-2 border-red-500 ring-1 ring-red-200"
-                          : "border border-[#EFD9CE] focus:border-[#B06A47]"
+                          : "border border-[#F1D6DC] focus:border-[#C05C74]"
                       }`}
                     >
                       <option value="">
@@ -1164,15 +1260,15 @@ export default function AdminDashboardClient({
 
                 {/* Linha 4: 7. Telefone (OPCIONAL) */}
                 <div>
-                  <label className="block text-xs font-semibold text-[#82706A] uppercase">
-                    Telefone / WhatsApp <span className="font-normal text-[0.68rem] text-[#A89891] lowercase">(opcional)</span>
+                  <label className="block text-xs font-semibold text-[#8C6E78] uppercase">
+                    Telefone / WhatsApp <span className="font-normal text-[0.68rem] text-[#C4A6AF] lowercase">(opcional)</span>
                   </label>
                   <input
                     type="tel"
                     placeholder="(11) 98765-4321"
                     value={newClientPhone}
                     onChange={(e) => setNewClientPhone(formatPhoneBR(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-[#EFD9CE] bg-white p-2.5 text-sm text-[#241A16] outline-none focus:border-[#B06A47]"
+                    className="mt-1 w-full rounded-xl border border-[#F1D6DC] bg-white p-2.5 text-sm text-[#241A16] outline-none focus:border-[#C05C74]"
                   />
                 </div>
 
@@ -1181,7 +1277,7 @@ export default function AdminDashboardClient({
                   <button
                     type="submit"
                     disabled={isPending}
-                    className="rounded-2xl bg-[#B06A47] px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#8A4F34] disabled:bg-[#D6BCAC] flex items-center gap-2"
+                    className="rounded-2xl bg-[#C05C74] px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#A8445B] disabled:bg-[#E5BAC5] flex items-center gap-2"
                   >
                     {isPending ? (
                       <>
@@ -1201,14 +1297,14 @@ export default function AdminDashboardClient({
 
             {/* Lista dos Horários do Dia */}
             {isPending ? (
-              <div className="flex flex-col items-center justify-center py-12 text-[#82706A]">
-                <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#B06A47] border-t-transparent" />
+              <div className="flex flex-col items-center justify-center py-12 text-[#8C6E78]">
+                <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#C05C74] border-t-transparent" />
                 <p className="mt-2 text-xs">Atualizando horários...</p>
               </div>
             ) : slots.length === 0 ? (
-              <div className="mt-6 rounded-2xl border border-dashed border-[#EFD9CE] p-8 text-center text-[#82706A]">
+              <div className="mt-6 rounded-2xl border border-dashed border-[#F1D6DC] p-8 text-center text-[#8C6E78]">
                 <p className="font-serif text-base text-[#241A16]">Nenhum horário cadastrado para este dia</p>
-                <p className="mt-1 text-xs text-[#82706A]">
+                <p className="mt-1 text-xs text-[#8C6E78]">
                   Use o chat inteligente acima (ex: <em>"Vou atender das 08h às 10h"</em>) ou adicione horários avulsos no campo acima.
                 </p>
               </div>
@@ -1216,17 +1312,17 @@ export default function AdminDashboardClient({
               <div className="mt-6 space-y-3">
                 
                 {/* BARRA DE AÇÕES EM LOTE */}
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white border border-[#EFD9CE] px-4 py-3 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white border border-[#F1D6DC] px-4 py-3 shadow-2xs">
                   <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-[#241A16] select-none">
                     <input
                       type="checkbox"
                       checked={slots.length > 0 && selectedSlotTimes.length === slots.length}
                       onChange={handleToggleSelectAll}
-                      className="h-4 w-4 rounded border-[#EFD9CE] accent-[#B06A47] cursor-pointer"
+                      className="h-4 w-4 rounded border-[#F1D6DC] accent-[#C05C74] cursor-pointer"
                     />
                     <span>Selecionar Todos ({slots.length})</span>
                     {selectedSlotTimes.length > 0 && (
-                      <span className="rounded-full bg-[#F3DFD4] px-2 py-0.5 text-[0.68rem] text-[#8A4F34] font-bold">
+                      <span className="rounded-full bg-[#F9E4E8] px-2 py-0.5 text-[0.68rem] text-[#A8445B] font-bold">
                         {selectedSlotTimes.length} selecionados
                       </span>
                     )}
@@ -1264,12 +1360,12 @@ export default function AdminDashboardClient({
                       key={group.id}
                       className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border p-4 transition-all ${
                         isSelected
-                          ? "border-[#B06A47] ring-2 ring-[#B06A47]/30 bg-[#FFF6F0]"
+                          ? "border-[#C05C74] ring-2 ring-[#C05C74]/30 bg-[#FFF6F8]"
                           : isBooked
-                          ? "border-[#B06A47]/30 bg-[#FBF1EC]"
+                          ? "border-[#C05C74]/30 bg-[#FAF0F3]"
                           : isBlocked
                           ? "border-gray-200 bg-gray-50 opacity-60"
-                          : "border-[#EFD9CE] bg-white"
+                          : "border-[#F1D6DC] bg-white"
                       }`}
                     >
                       <div className="flex items-start gap-3 flex-1 min-w-0">
@@ -1278,7 +1374,7 @@ export default function AdminDashboardClient({
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => handleToggleSelectGroup(group)}
-                          className="mt-1 h-4 w-4 rounded border-[#EFD9CE] accent-[#B06A47] cursor-pointer shrink-0"
+                          className="mt-1 h-4 w-4 rounded border-[#F1D6DC] accent-[#C05C74] cursor-pointer shrink-0"
                         />
 
                         <div className="flex-1 min-w-0">
@@ -1294,7 +1390,7 @@ export default function AdminDashboardClient({
                             <span
                               className={`rounded-full px-2.5 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wider ${
                                 isBooked
-                                  ? "bg-[#B06A47] text-white"
+                                  ? "bg-[#C05C74] text-white"
                                   : isBlocked
                                   ? "bg-gray-200 text-gray-700"
                                   : "bg-emerald-100 text-emerald-800"
@@ -1303,14 +1399,14 @@ export default function AdminDashboardClient({
                               {isBooked ? "Ocupado" : isBlocked ? "Bloqueado" : "Livre"}
                             </span>
                             {group.isCustom && (
-                              <span className="rounded-full bg-[#F3DFD4] px-2 py-0.5 text-[0.62rem] font-medium text-[#8A4F34]">
+                              <span className="rounded-full bg-[#F9E4E8] px-2 py-0.5 text-[0.62rem] font-medium text-[#A8445B]">
                                 Personalizado
                               </span>
                             )}
                           </div>
 
                           {/* 2. Serviço */}
-                          <p className="mt-0.5 text-xs font-medium text-[#8A4F34]">
+                          <p className="mt-0.5 text-xs font-medium text-[#A8445B]">
                             {isBooked
                               ? (group.serviceName || "Atendimento")
                               : isBlocked
@@ -1319,12 +1415,12 @@ export default function AdminDashboardClient({
                           </p>
 
                           {/* 3. Horário à esquerda e Duração alinhada à direita na mesma linha */}
-                          <div className="mt-2.5 flex items-center justify-between gap-4 border-t border-[#EFD9CE]/60 pt-2 text-xs text-[#6A574E] font-mono">
+                          <div className="mt-2.5 flex items-center justify-between gap-4 border-t border-[#F1D6DC]/60 pt-2 text-xs text-[#73565F] font-mono">
                             <span>
                               Horário: {group.endTime ? `das ${group.startTime} às ${group.endTime}` : group.startTime}
                             </span>
                             {group.durationText && (
-                              <span className="font-bold text-[#8A4F34]">
+                              <span className="font-bold text-[#A8445B]">
                                 {group.durationText}
                               </span>
                             )}
@@ -1340,7 +1436,7 @@ export default function AdminDashboardClient({
                           className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
                             isBooked
                               ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                              : "bg-[#B06A47] text-white hover:bg-[#8A4F34]"
+                              : "bg-[#C05C74] text-white hover:bg-[#A8445B]"
                           }`}
                         >
                           {isBooked ? "Liberar Vaga" : "Marcar Ocupado"}
@@ -1349,7 +1445,7 @@ export default function AdminDashboardClient({
                         <button
                           type="button"
                           onClick={() => setEditingSlot({ ...group.rawSlots[0] })}
-                          className="rounded-full border border-[#EFD9CE] bg-white px-3 py-1.5 text-xs font-medium text-[#241A16] hover:bg-[#F3DFD4]"
+                          className="rounded-full border border-[#F1D6DC] bg-white px-3 py-1.5 text-xs font-medium text-[#241A16] hover:bg-[#F9E4E8]"
                         >
                           Editar
                         </button>
@@ -1371,21 +1467,92 @@ export default function AdminDashboardClient({
           </div>
 
         </div>
+      </>
+    ) : (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-3xl border border-[#F1D6DC] bg-white p-6 shadow-xs">
+              <div>
+                <h2 className="font-serif text-xl font-medium text-[#241A16]">
+                  Opiniões & Sugestões do Público
+                </h2>
+                <p className="mt-1 text-xs sm:text-sm text-[#8C6E78]">
+                  Ideias e comentários enviados pelas clientes de forma anônima no site.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleRefreshSuggestions}
+                disabled={isRefreshingSuggestions}
+                className="inline-flex items-center gap-2 self-start sm:self-auto rounded-full border border-[#F1D6DC] bg-[#FAF0F3] px-4 py-2 text-xs font-medium text-[#A8445B] hover:bg-[#F9E4E8] transition-colors disabled:opacity-60"
+              >
+                <span>🔄</span>
+                <span>{isRefreshingSuggestions ? "Atualizando..." : "Recarregar"}</span>
+              </button>
+            </div>
+
+            {suggestions.length === 0 ? (
+              <div className="rounded-3xl border border-[#F1D6DC] bg-white p-12 text-center shadow-xs">
+                <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#FAF0F3] text-2xl text-[#C05C74]">
+                  💬
+                </span>
+                <h3 className="mt-4 font-serif text-lg text-[#241A16]">Nenhuma opinião recebida ainda</h3>
+                <p className="mx-auto mt-2 max-w-md text-xs sm:text-sm text-[#8C6E78]">
+                  Quando as clientes enviarem sugestões de novos serviços pelo formulário do site, elas aparecerão listadas aqui para você.
+                </p>
+              </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2">
+                {suggestions.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-col justify-between rounded-3xl border border-[#F1D6DC] bg-white p-5 shadow-xs transition-shadow hover:shadow-md"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between border-b border-[#F1D6DC]/60 pb-3">
+                        <span className="rounded-full bg-[#FAF0F3] px-2.5 py-1 text-[0.7rem] font-medium text-[#A8445B]">
+                          💡 Sugestão do Site
+                        </span>
+                        <span className="text-[0.7rem] text-[#8C6E78]">
+                          {formatSuggestionDate(item.createdAt)}
+                        </span>
+                      </div>
+                      <p className="mt-4 text-sm leading-relaxed text-[#241A16] whitespace-pre-wrap">
+                        {item.content}
+                      </p>
+                    </div>
+
+                    <div className="mt-5 flex justify-end border-t border-[#F1D6DC]/50 pt-3">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSuggestion(item.id)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 transition-colors"
+                      >
+                        <span>🗑️</span>
+                        <span>Excluir</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
       </main>
 
       {/* Modal: Apenas para Detalhes de Cliente se clicar em 'Editar' */}
       {editingSlot && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-[#EFD9CE]">
-            <div className="flex items-center justify-between border-b border-[#EFD9CE]/60 pb-3">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-[#F1D6DC]">
+            <div className="flex items-center justify-between border-b border-[#F1D6DC]/60 pb-3">
               <h4 className="font-serif text-lg text-[#241A16]">
                 Editar Atendimento ({editingSlot.startTime || editingSlot.timeSlot} às {editingSlot.endTime || editingSlot.timeSlot})
               </h4>
               <button
                 type="button"
                 onClick={() => setEditingSlot(null)}
-                className="grid h-8 w-8 place-items-center rounded-full text-[#82706A] hover:bg-[#F3DFD4]"
+                className="grid h-8 w-8 place-items-center rounded-full text-[#8C6E78] hover:bg-[#F9E4E8]"
               >
                 ✕
               </button>
@@ -1393,7 +1560,7 @@ export default function AdminDashboardClient({
 
             <div className="mt-4 space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-[#82706A] uppercase">Status</label>
+                <label className="block text-xs font-semibold text-[#8C6E78] uppercase">Status</label>
                 <select
                   value={editingSlot.status === "blocked" ? "blocked" : "booked"}
                   onChange={(e) =>
@@ -1402,7 +1569,7 @@ export default function AdminDashboardClient({
                       status: e.target.value as "booked" | "blocked",
                     })
                   }
-                  className="mt-1 w-full rounded-xl border border-[#EFD9CE] bg-white p-2.5 text-sm text-[#241A16] outline-none focus:border-[#B06A47]"
+                  className="mt-1 w-full rounded-xl border border-[#F1D6DC] bg-white p-2.5 text-sm text-[#241A16] outline-none focus:border-[#C05C74]"
                 >
                   <option value="booked">🔴 Ocupado (Marcado com cliente)</option>
                   <option value="blocked">⚪ Bloqueado (Indisponível)</option>
@@ -1410,35 +1577,35 @@ export default function AdminDashboardClient({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#82706A] uppercase">Nome da Cliente</label>
+                <label className="block text-xs font-semibold text-[#8C6E78] uppercase">Nome da Cliente</label>
                 <input
                   type="text"
                   placeholder="Ex: Mariana Silva"
                   value={editingSlot.clientName || ""}
                   onChange={(e) => setEditingSlot({ ...editingSlot, clientName: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-[#EFD9CE] bg-white p-2.5 text-sm text-[#241A16] outline-none focus:border-[#B06A47]"
+                  className="mt-1 w-full rounded-xl border border-[#F1D6DC] bg-white p-2.5 text-sm text-[#241A16] outline-none focus:border-[#C05C74]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#82706A] uppercase">Telefone / WhatsApp</label>
+                <label className="block text-xs font-semibold text-[#8C6E78] uppercase">Telefone / WhatsApp</label>
                 <input
                   type="text"
                   placeholder="Ex: (11) 98765-4321"
                   value={editingSlot.clientPhone || ""}
                   onChange={(e) => setEditingSlot({ ...editingSlot, clientPhone: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-[#EFD9CE] bg-white p-2.5 text-sm text-[#241A16] outline-none focus:border-[#B06A47]"
+                  className="mt-1 w-full rounded-xl border border-[#F1D6DC] bg-white p-2.5 text-sm text-[#241A16] outline-none focus:border-[#C05C74]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#82706A] uppercase">Serviço Agendado</label>
+                <label className="block text-xs font-semibold text-[#8C6E78] uppercase">Serviço Agendado</label>
                 <input
                   type="text"
                   placeholder="Ex: Extensão Fox"
                   value={editingSlot.serviceName || ""}
                   onChange={(e) => setEditingSlot({ ...editingSlot, serviceName: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-[#EFD9CE] bg-white p-2.5 text-sm text-[#241A16] outline-none focus:border-[#B06A47]"
+                  className="mt-1 w-full rounded-xl border border-[#F1D6DC] bg-white p-2.5 text-sm text-[#241A16] outline-none focus:border-[#C05C74]"
                 />
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {POPULAR_SERVICES.slice(0, 4).map((srv) => (
@@ -1446,7 +1613,7 @@ export default function AdminDashboardClient({
                       key={srv}
                       type="button"
                       onClick={() => setEditingSlot({ ...editingSlot, serviceName: srv })}
-                      className="rounded-full bg-[#F3DFD4] px-2 py-0.5 text-[0.68rem] text-[#8A4F34] hover:bg-[#EBCFC0]"
+                      className="rounded-full bg-[#F9E4E8] px-2 py-0.5 text-[0.68rem] text-[#A8445B] hover:bg-[#F3D1D9]"
                     >
                       + {srv}
                     </button>
@@ -1455,18 +1622,18 @@ export default function AdminDashboardClient({
               </div>
             </div>
 
-            <div className="mt-6 flex justify-end gap-2 border-t border-[#EFD9CE]/60 pt-4">
+            <div className="mt-6 flex justify-end gap-2 border-t border-[#F1D6DC]/60 pt-4">
               <button
                 type="button"
                 onClick={() => setEditingSlot(null)}
-                className="rounded-full border border-[#EFD9CE] px-4 py-2 text-xs font-medium text-[#241A16] hover:bg-[#F3DFD4]"
+                className="rounded-full border border-[#F1D6DC] px-4 py-2 text-xs font-medium text-[#241A16] hover:bg-[#F9E4E8]"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={handleSaveEdit}
-                className="rounded-full bg-[#B06A47] px-5 py-2 text-xs font-medium text-white hover:bg-[#8A4F34]"
+                className="rounded-full bg-[#C05C74] px-5 py-2 text-xs font-medium text-white hover:bg-[#A8445B]"
               >
                 Salvar Alterações
               </button>

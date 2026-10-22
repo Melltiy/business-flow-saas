@@ -47,13 +47,13 @@ body {
   width: 6px;
 }
 .custom-scrollbar::-webkit-scrollbar-track {
-  background: #FBF1EC;
+  background: #FAF0F3;
   border-radius: 9999px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #D6BCAC;
+  background: #E5BAC5;
   border-radius: 9999px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #B06A47;
+  background: #C05C74;
 }

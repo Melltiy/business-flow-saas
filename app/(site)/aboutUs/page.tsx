@@ -29,7 +29,7 @@ export default function About() {
 
       <div className="grid gap-12 md:grid-cols-2 md:items-center">
 
-        <div className="relative aspect-[4/5] overflow-hidden rounded-[200px_200px_24px_24px] shadow-lg border border-[#EFD9CE]">
+        <div className="relative aspect-[4/5] overflow-hidden rounded-[200px_200px_24px_24px] shadow-lg border border-[#F1D6DC]">
           <Image
             src="/lash-specialist.jpg"
             alt="Especialista em Lash Design — Aura Studio"
@@ -41,29 +41,29 @@ export default function About() {
         </div>
 
         <div>
-          <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#B06A47]">Sobre</span>
+          <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#C05C74]">Sobre</span>
           <h1 className="mt-3 font-serif text-3xl text-[#241A16] md:text-4xl">Oi, seja bem-vinda ao Aura Studio.</h1>
 
-          <p className="mt-5 text-lg leading-relaxed text-[#6A574E]">
+          <p className="mt-5 text-lg leading-relaxed text-[#73565F]">
             Somos um estúdio boutique especializado em extensão de cílios, visagismo do olhar e tratamentos faciais.
           </p>
 
-          <p className="mt-4 text-lg leading-relaxed text-[#6A574E]">
+          <p className="mt-4 text-lg leading-relaxed text-[#73565F]">
             Atuamos com técnicas modernas, certificações de alto padrão e produtos dermatologicamente testados para entregar um resultado natural, duradouro e com máxima segurança.
           </p>
         </div>
 
       </div>
 
-      <div className="mt-16 border-y border-[#EFD9CE] py-8">
+      <div className="mt-16 border-y border-[#F1D6DC] py-8">
         <div className="flex flex-wrap items-center justify-around gap-6 text-center">
           <div>
-            <p className="font-serif text-3xl text-[#B06A47]">4+ anos</p>
-            <p className="mt-1 text-sm text-[#82706A]">de experiência em Lash Design</p>
+            <p className="font-serif text-3xl text-[#C05C74]">4+ anos</p>
+            <p className="mt-1 text-sm text-[#8C6E78]">de experiência em Lash Design</p>
           </div>
           <div>
-            <p className="font-serif text-3xl text-[#B06A47]">Certificações</p>
-            <p className="mt-1 text-sm text-[#82706A]">Especializações e técnicas avançadas</p>
+            <p className="font-serif text-3xl text-[#C05C74]">Certificações</p>
+            <p className="mt-1 text-sm text-[#8C6E78]">Especializações e técnicas avançadas</p>
           </div>
         </div>
       </div>
@@ -74,17 +74,17 @@ export default function About() {
         <div className="mt-8 grid gap-8 md:grid-cols-3">
           {values.map((value) => (
             <div key={value.title}>
-              <h3 className="font-serif text-lg text-[#B06A47]">{value.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#6A574E]">{value.desc}</p>
+              <h3 className="font-serif text-lg text-[#C05C74]">{value.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#73565F]">{value.desc}</p>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="mt-16 rounded-3xl bg-[#FBF1EC] p-8 text-center ring-1 ring-[#EFD9CE] md:p-12">
+      <div className="mt-16 rounded-3xl bg-[#FAF0F3] p-8 text-center ring-1 ring-[#F1D6DC] md:p-12">
         <h2 className="font-serif text-2xl text-[#241A16]">Vamos marcar o seu horário?</h2>
-        <p className="mx-auto mt-3 max-w-md text-[#6A574E]">Me chama no WhatsApp que a gente escolhe junto o que combina com você.</p>
-        <a href={"https://wa.me/" + PHONE} className="mt-6 inline-block rounded-full bg-[#B06A47] px-6 py-3 text-sm font-medium text-[#FFF6F0] transition-colors hover:bg-[#8A4F34]">Agendar no WhatsApp</a>
+        <p className="mx-auto mt-3 max-w-md text-[#73565F]">Me chama no WhatsApp que a gente escolhe junto o que combina com você.</p>
+        <a href={"https://wa.me/" + PHONE} className="mt-6 inline-block rounded-full bg-[#C05C74] px-6 py-3 text-sm font-medium text-[#FFF6F0] transition-colors hover:bg-[#A8445B]">Agendar no WhatsApp</a>
       </div>
 
     </section>

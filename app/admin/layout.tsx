@@ -1,3 +1,3 @@
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-h-screen flex-col bg-[#FBF7F4]">{children}</div>;
+  return <div className="flex min-h-screen flex-col bg-[#FDF9FA]">{children}</div>;
 }

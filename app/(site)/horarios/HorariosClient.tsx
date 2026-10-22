@@ -27,26 +27,19 @@ interface StudioService {
 const STUDIO_SERVICES: StudioService[] = [
   // Cílios
   { id: "fox", name: "Extensão Fox", category: "Extensão de Cílios", durationMinutes: 90, durationLabel: "1h30", price: "R$ 189,99" },
-  { id: "kim", name: "Extensão Kim Kardashian", category: "Extensão de Cílios", durationMinutes: 90, durationLabel: "1h30", price: "R$ 179,99" },
   { id: "vol-russo", name: "Volume Russo", category: "Extensão de Cílios", durationMinutes: 90, durationLabel: "1h30", price: "R$ 169,99" },
-  { id: "vol-brasileiro", name: "Volume Brasileiro", category: "Extensão de Cílios", durationMinutes: 90, durationLabel: "1h30", price: "R$ 159,99" },
   { id: "vol-egipcio", name: "Volume Egípcio", category: "Extensão de Cílios", durationMinutes: 90, durationLabel: "1h30", price: "R$ 169,99" },
+  { id: "vol-brasileiro", name: "Volume Brasileiro", category: "Extensão de Cílios", durationMinutes: 90, durationLabel: "1h30", price: "R$ 159,99" },
   { id: "vol-light", name: "Volume Light", category: "Extensão de Cílios", durationMinutes: 90, durationLabel: "1h30", price: "R$ 149,99" },
   { id: "efeito-rimel", name: "Efeito Rímel", category: "Extensão de Cílios", durationMinutes: 90, durationLabel: "1h30", price: "R$ 149,00" },
-  { id: "cilios-custom", name: "Cílios Personalizados", category: "Extensão de Cílios", durationMinutes: 90, durationLabel: "1h30", price: "A consultar" },
-  { id: "manutencao", name: "Manutenção de Cílios", category: "Extensão de Cílios", durationMinutes: 60, durationLabel: "1h00", price: "R$ 99,99" },
-  { id: "remocao", name: "Remoção de Extensão", category: "Extensão de Cílios", durationMinutes: 30, durationLabel: "30 min", price: "R$ 20,00" },
 
   // Sobrancelhas
-  { id: "brow-lamination", name: "Brow Lamination", category: "Sobrancelhas", durationMinutes: 60, durationLabel: "1h00", price: "R$ 99,99" },
   { id: "design-henna", name: "Design com Henna", category: "Sobrancelhas", durationMinutes: 30, durationLabel: "30 min", price: "R$ 49,99" },
   { id: "design-sobrancelhas", name: "Design de Sobrancelhas", category: "Sobrancelhas", durationMinutes: 30, durationLabel: "30 min", price: "R$ 29,99" },
 
   // Tratamentos Faciais
-  { id: "hydra-gloss", name: "Hydra Gloss", category: "Tratamentos Faciais", durationMinutes: 90, durationLabel: "1h30", price: "R$ 150,00" },
-  { id: "limpeza-completa", name: "Limpeza de Pele Completa", category: "Tratamentos Faciais", durationMinutes: 60, durationLabel: "1h00", price: "A consultar" },
-  { id: "limpeza-dermaplaning", name: "Limpeza de Pele com Dermaplaning", category: "Tratamentos Faciais", durationMinutes: 60, durationLabel: "1h00", price: "A consultar" },
-  { id: "limpeza-cravos", name: "Limpeza de Pele com Remoção de Cravos", category: "Tratamentos Faciais", durationMinutes: 60, durationLabel: "1h00", price: "A consultar" },
+  { id: "limpeza-cravos", name: "Limpeza de Pele com Remoção de Cravos", category: "Tratamentos Faciais", durationMinutes: 60, durationLabel: "1h00", price: "A definir" },
+  { id: "apenas-limpeza", name: "Apenas Limpeza de Pele", category: "Tratamentos Faciais", durationMinutes: 60, durationLabel: "1h00", price: "A definir" },
 ];
 
 function toDateString(d: Date): string {
@@ -254,12 +247,11 @@ export default function HorariosClient({
   const selectedService = STUDIO_SERVICES.find((s) => s.id === selectedServiceId);
   const endTime = selectedTime && selectedService ? calculateEndTime(selectedTime, selectedService.durationMinutes) : "";
 
-  // Link formatado para o WhatsApp conforme pedido:
-  // "Olá Flávia, vim da plataforma e gostaria de marcar {serviço} na {Quinta-feira} Dia {17/09/2026} ás {horário}, podemos confirmar?"
+  // Link formatado para o WhatsApp:
   const whatsappUrl =
     selectedTime && selectedService
       ? `https://wa.me/${PHONE}?text=${encodeURIComponent(
-          `Olá Flávia, vim da plataforma e gostaria de marcar ${selectedService.name} ${formatWeekdayWithPrep(selectedDate)} Dia ${formatDateBR(selectedDate)} ás ${selectedTime}, podemos confirmar?`
+          `Olá, gostaria de agendar ${selectedService.name} ${formatWeekdayWithPrep(selectedDate)} Dia ${formatDateBR(selectedDate)} às ${selectedTime}, podemos confirmar?`
         )}`
       : "#";
 
@@ -276,7 +268,7 @@ export default function HorariosClient({
         <h1 className="font-serif text-3xl text-[#241A16] sm:text-4xl md:text-5xl">
           Consulte os Horários Disponíveis
         </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-base text-[#6A574E] sm:text-lg">
+        <p className="mx-auto mt-4 max-w-2xl text-base text-[#73565F] sm:text-lg">
           Selecione uma data no calendário, escolha um horário livre e o serviço desejado para confirmar no WhatsApp.
         </p>
       </div>
@@ -285,14 +277,14 @@ export default function HorariosClient({
       <div className="grid gap-8 lg:grid-cols-12 items-start">
 
         {/* Coluna da Esquerda: Calendário para Selecionar o Dia */}
-        <div className="rounded-3xl border border-[#EFD9CE] bg-white p-6 shadow-sm sm:p-8 lg:col-span-7 self-start">
+        <div className="rounded-3xl border border-[#F1D6DC] bg-white p-6 shadow-sm sm:p-8 lg:col-span-7 self-start">
           
-          <div className="flex items-center justify-between border-b border-[#EFD9CE]/60 pb-5">
+          <div className="flex items-center justify-between border-b border-[#F1D6DC]/60 pb-5">
             <div>
               <h2 className="font-serif text-2xl font-medium text-[#241A16]">
                 {MONTH_NAMES[currentMonth]} {currentYear}
               </h2>
-              <p className="text-xs text-[#82706A]">
+              <p className="text-xs text-[#8C6E78]">
                 Horário do edifício: Seg a Sex: 07h às 22h • Sáb: 07h às 13h
               </p>
             </div>
@@ -302,7 +294,7 @@ export default function HorariosClient({
                 type="button"
                 onClick={handlePrevMonth}
                 aria-label="Mês anterior"
-                className="grid h-10 w-10 place-items-center rounded-full border border-[#EFD9CE] text-[#241A16] transition-colors hover:bg-[#F3DFD4] hover:text-[#8A4F34]"
+                className="grid h-10 w-10 place-items-center rounded-full border border-[#F1D6DC] text-[#241A16] transition-colors hover:bg-[#F9E4E8] hover:text-[#A8445B]"
               >
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 18l-6-6 6-6" /></svg>
               </button>
@@ -310,7 +302,7 @@ export default function HorariosClient({
                 type="button"
                 onClick={handleNextMonth}
                 aria-label="Próximo mês"
-                className="grid h-10 w-10 place-items-center rounded-full border border-[#EFD9CE] text-[#241A16] transition-colors hover:bg-[#F3DFD4] hover:text-[#8A4F34]"
+                className="grid h-10 w-10 place-items-center rounded-full border border-[#F1D6DC] text-[#241A16] transition-colors hover:bg-[#F9E4E8] hover:text-[#A8445B]"
               >
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18l6-6-6-6" /></svg>
               </button>
@@ -319,7 +311,7 @@ export default function HorariosClient({
 
           <div className="mt-6 grid grid-cols-7 gap-2 text-center">
             {WEEKDAYS.map((w, idx) => (
-              <span key={w} className={`text-xs font-semibold tracking-wider ${idx === 0 ? "text-[#B06A47]/60" : "text-[#82706A]"}`}>
+              <span key={w} className={`text-xs font-semibold tracking-wider ${idx === 0 ? "text-[#C05C74]/60" : "text-[#8C6E78]"}`}>
                 {w}
               </span>
             ))}
@@ -343,20 +335,20 @@ export default function HorariosClient({
                   onClick={() => handleSelectDate(item.dateStr)}
                   className={`relative flex h-11 sm:h-12 flex-col items-center justify-center rounded-2xl text-sm font-medium transition-all duration-200 ${
                     isSelected
-                      ? "bg-[#B06A47] text-white shadow-md shadow-[#B06A47]/20 scale-105 z-10"
+                      ? "bg-[#C05C74] text-white shadow-md shadow-[#C05C74]/20 scale-105 z-10"
                       : isBlocked
-                      ? "cursor-not-allowed text-[#D6BCAC]/50 bg-[#FDFBF9]"
+                      ? "cursor-not-allowed text-[#E5BAC5]/50 bg-[#FDFBF9]"
                       : item.isSunday
-                      ? "bg-[#FDFBF9] text-[#8A4F34]/70 hover:bg-[#F3DFD4]"
-                      : "bg-[#FBF7F4] text-[#241A16] hover:bg-[#F3DFD4] hover:text-[#8A4F34]"
+                      ? "bg-[#FDFBF9] text-[#A8445B]/70 hover:bg-[#F9E4E8]"
+                      : "bg-[#FAF0F3] text-[#241A16] hover:bg-[#F9E4E8] hover:text-[#A8445B]"
                   }`}
                 >
                   <span>{item.dayNumber}</span>
                   {isToday && !isSelected && (
-                    <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-[#B06A47]" />
+                    <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-[#C05C74]" />
                   )}
                   {item.isSunday && (
-                    <span className="text-[0.55rem] font-light text-[#D6BCAC]">Dom</span>
+                    <span className="text-[0.55rem] font-light text-[#E5BAC5]">Dom</span>
                   )}
                 </button>
               );
@@ -366,11 +358,11 @@ export default function HorariosClient({
         </div>
 
         {/* Coluna da Direita: Fluxo Exclusivo de Dropdowns & Confirmação (cresce dinamicamente) */}
-        <div className="rounded-3xl border border-[#EFD9CE] bg-[#FBF1EC] p-6 shadow-sm sm:p-8 lg:col-span-5 self-start">
+        <div className="rounded-3xl border border-[#F1D6DC] bg-[#FAF0F3] p-6 shadow-sm sm:p-8 lg:col-span-5 self-start">
           
           <div>
-            <div className="border-b border-[#EFD9CE] pb-4">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#8A4F34]">
+            <div className="border-b border-[#F1D6DC] pb-4">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#A8445B]">
                 Horários para
               </span>
               <h3 className="mt-1 font-serif text-xl capitalize text-[#241A16] sm:text-2xl">
@@ -378,13 +370,13 @@ export default function HorariosClient({
               </h3>
               
               {operatingHours && (
-                <p className="mt-1 text-xs text-[#82706A]">
+                <p className="mt-1 text-xs text-[#8C6E78]">
                   🕒 {operatingHours}
                 </p>
               )}
 
               {isOpen && (
-                <p className="mt-1.5 text-xs text-[#6A574E]">
+                <p className="mt-1.5 text-xs text-[#73565F]">
                   {availableCount > 0 ? (
                     <span className="font-medium text-emerald-700">
                       ✓ {availableCount} {availableCount === 1 ? "horário livre" : "horários livres"} para este dia
@@ -397,22 +389,22 @@ export default function HorariosClient({
             </div>
 
             {isPending ? (
-              <div className="flex flex-col items-center justify-center py-16 text-[#82706A]">
-                <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#B06A47] border-t-transparent" />
+              <div className="flex flex-col items-center justify-center py-16 text-[#8C6E78]">
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#C05C74] border-t-transparent" />
                 <p className="mt-3 text-xs">Carregando horários...</p>
               </div>
             ) : slots.length === 0 ? (
-              <div className="mt-8 rounded-2xl border border-dashed border-[#EFD9CE] bg-white/70 p-6 text-center text-[#6A574E]">
+              <div className="mt-8 rounded-2xl border border-dashed border-[#F1D6DC] bg-white/70 p-6 text-center text-[#73565F]">
                 <p className="font-serif text-base text-[#241A16]">Estúdio Fechado</p>
-                <p className="mt-1 text-xs text-[#82706A]">Aos domingos o estúdio não realiza atendimentos. Escolha de segunda a sábado!</p>
+                <p className="mt-1 text-xs text-[#8C6E78]">Aos domingos o estúdio não realiza atendimentos. Escolha de segunda a sábado!</p>
               </div>
             ) : (
               <div className="mt-6 space-y-5">
                 
                 {/* 1º DROPDOWN CUSTOMIZADO: ESCOLHA UM HORÁRIO LIVRE */}
-                <div className="relative z-30 rounded-2xl bg-white p-4 border border-[#EFD9CE] shadow-2xs" ref={timeDropdownRef}>
+                <div className="relative z-30 rounded-2xl bg-white p-4 border border-[#F1D6DC] shadow-2xs" ref={timeDropdownRef}>
                   <div className="flex items-center justify-between">
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-[#8A4F34]">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-[#A8445B]">
                       1. Escolha um horário livre
                     </label>
                     {selectedTime && (
@@ -422,7 +414,7 @@ export default function HorariosClient({
                           setSelectedTime("");
                           setSelectedServiceId("");
                         }}
-                        className="text-[0.7rem] text-[#82706A] hover:text-[#B06A47] underline"
+                        className="text-[0.7rem] text-[#8C6E78] hover:text-[#C05C74] underline"
                       >
                         Limpar
                       </button>
@@ -439,26 +431,26 @@ export default function HorariosClient({
                     }}
                     className={`mt-2.5 flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-medium transition-all ${
                       isTimeDropdownOpen
-                        ? "border-[#B06A47] bg-white ring-2 ring-[#B06A47]/20 shadow-xs"
-                        : "border-[#EFD9CE] bg-[#FBF7F4] hover:bg-white hover:border-[#B06A47]/60 text-[#241A16]"
+                        ? "border-[#C05C74] bg-white ring-2 ring-[#C05C74]/20 shadow-xs"
+                        : "border-[#F1D6DC] bg-[#FAF0F3] hover:bg-white hover:border-[#C05C74]/60 text-[#241A16]"
                     }`}
                   >
                     <div className="flex items-center gap-2 truncate">
                       {selectedTime ? (
                         <>
-                          <span className="grid h-5 w-5 place-items-center rounded-full bg-[#B06A47] text-[0.65rem] text-white">✓</span>
+                          <span className="grid h-5 w-5 place-items-center rounded-full bg-[#C05C74] text-[0.65rem] text-white">✓</span>
                           <span className="font-semibold text-[#241A16]">Horário: {selectedTime}</span>
                           <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[0.68rem] font-medium text-emerald-800">
                             Disponível
                           </span>
                         </>
                       ) : (
-                        <span className="text-[#82706A]">-- Escolha um horário livre --</span>
+                        <span className="text-[#8C6E78]">-- Escolha um horário livre --</span>
                       )}
                     </div>
 
                     <svg
-                      className={`h-4 w-4 text-[#8A4F34] transition-transform duration-200 shrink-0 ml-2 ${
+                      className={`h-4 w-4 text-[#A8445B] transition-transform duration-200 shrink-0 ml-2 ${
                         isTimeDropdownOpen ? "rotate-180" : ""
                       }`}
                       viewBox="0 0 24 24"
@@ -472,10 +464,10 @@ export default function HorariosClient({
 
                   {/* Menu Dropdown - Abre para BAIXO com rolagem progressiva elegante */}
                   {isTimeDropdownOpen && (
-                    <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-[#EFD9CE] bg-white shadow-xl animate-fadeIn">
-                      <div className="flex items-center justify-between border-b border-[#EFD9CE]/60 bg-[#FBF7F4] px-4 py-2 text-[0.7rem] text-[#82706A]">
+                    <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-[#F1D6DC] bg-white shadow-xl animate-fadeIn">
+                      <div className="flex items-center justify-between border-b border-[#F1D6DC]/60 bg-[#FAF0F3] px-4 py-2 text-[0.7rem] text-[#8C6E78]">
                         <span>Horários de atendimento</span>
-                        <span className="flex items-center gap-1 font-medium text-[#8A4F34]">
+                        <span className="flex items-center gap-1 font-medium text-[#A8445B]">
                           <span>Role para baixo</span>
                           <span>↓</span>
                         </span>
@@ -497,7 +489,7 @@ export default function HorariosClient({
                                 className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition-all text-left cursor-not-allowed bg-[#FAF7F5] opacity-75"
                               >
                                 <div className="flex items-center gap-2">
-                                  <span className="font-mono text-sm text-[#82706A]">
+                                  <span className="font-mono text-sm text-[#8C6E78]">
                                     {slot.time}
                                   </span>
                                 </div>
@@ -517,7 +509,7 @@ export default function HorariosClient({
                                 className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition-all text-left cursor-not-allowed bg-[#FAF7F5] opacity-60"
                               >
                                 <div className="flex items-center gap-2">
-                                  <span className="font-mono text-sm line-through text-[#B5A8A0]">
+                                  <span className="font-mono text-sm line-through text-[#CBB3BA]">
                                     {slot.time}
                                   </span>
                                 </div>
@@ -546,14 +538,14 @@ export default function HorariosClient({
                               }}
                               className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition-all text-left ${
                                 isSelected
-                                  ? "bg-[#B06A47] text-white font-semibold shadow-xs"
+                                  ? "bg-[#C05C74] text-white font-semibold shadow-xs"
                                   : isClickable
-                                  ? "text-[#241A16] hover:bg-[#F3DFD4] hover:text-[#8A4F34]"
+                                  ? "text-[#241A16] hover:bg-[#F9E4E8] hover:text-[#A8445B]"
                                   : "cursor-not-allowed bg-[#FAF7F5] opacity-60"
                               }`}
                             >
                               <div className="flex items-center gap-2">
-                                <span className={`font-mono text-sm ${isSelected ? "text-white font-bold" : isClickable ? "text-[#241A16]" : "line-through text-[#B5A8A0]"}`}>
+                                <span className={`font-mono text-sm ${isSelected ? "text-white font-bold" : isClickable ? "text-[#241A16]" : "line-through text-[#CBB3BA]"}`}>
                                   {slot.time}
                                 </span>
                               </div>
@@ -583,16 +575,16 @@ export default function HorariosClient({
 
                 {/* 2º DROPDOWN CUSTOMIZADO: SELECIONE O SERVIÇO */}
                 {selectedTime && (
-                  <div className="relative z-20 rounded-2xl bg-white p-4 border border-[#EFD9CE] shadow-2xs animate-fadeIn" ref={serviceDropdownRef}>
+                  <div className="relative z-20 rounded-2xl bg-white p-4 border border-[#F1D6DC] shadow-2xs animate-fadeIn" ref={serviceDropdownRef}>
                     <div className="flex items-center justify-between">
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#8A4F34]">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#A8445B]">
                         2. Selecione o serviço que deseja realizar
                       </label>
                       {selectedService && (
                         <button
                           type="button"
                           onClick={() => setSelectedServiceId("")}
-                          className="text-[0.7rem] text-[#82706A] hover:text-[#B06A47] underline"
+                          className="text-[0.7rem] text-[#8C6E78] hover:text-[#C05C74] underline"
                         >
                           Trocar
                         </button>
@@ -608,26 +600,26 @@ export default function HorariosClient({
                       }}
                       className={`mt-2.5 flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-medium transition-all ${
                         isServiceDropdownOpen
-                          ? "border-[#B06A47] bg-white ring-2 ring-[#B06A47]/20 shadow-xs"
-                          : "border-[#EFD9CE] bg-[#FBF7F4] hover:bg-white hover:border-[#B06A47]/60 text-[#241A16]"
+                          ? "border-[#C05C74] bg-white ring-2 ring-[#C05C74]/20 shadow-xs"
+                          : "border-[#F1D6DC] bg-[#FAF0F3] hover:bg-white hover:border-[#C05C74]/60 text-[#241A16]"
                       }`}
                     >
                       <div className="flex items-center gap-2 truncate">
                         {selectedService ? (
                           <>
-                            <span className="grid h-5 w-5 place-items-center rounded-full bg-[#B06A47] text-[0.65rem] text-white">✓</span>
+                            <span className="grid h-5 w-5 place-items-center rounded-full bg-[#C05C74] text-[0.65rem] text-white">✓</span>
                             <span className="font-semibold text-[#241A16] truncate">{selectedService.name}</span>
-                            <span className="rounded-full bg-[#F3DFD4] px-2 py-0.5 text-[0.68rem] font-medium text-[#8A4F34]">
+                            <span className="rounded-full bg-[#F9E4E8] px-2 py-0.5 text-[0.68rem] font-medium text-[#A8445B]">
                               {selectedService.durationLabel}
                             </span>
                           </>
                         ) : (
-                          <span className="text-[#82706A]">-- Selecione o serviço --</span>
+                          <span className="text-[#8C6E78]">-- Selecione o serviço --</span>
                         )}
                       </div>
 
                       <svg
-                        className={`h-4 w-4 text-[#8A4F34] transition-transform duration-200 shrink-0 ml-2 ${
+                        className={`h-4 w-4 text-[#A8445B] transition-transform duration-200 shrink-0 ml-2 ${
                           isServiceDropdownOpen ? "rotate-180" : ""
                         }`}
                         viewBox="0 0 24 24"
@@ -641,10 +633,10 @@ export default function HorariosClient({
 
                     {/* Menu Dropdown de Serviços - Abre para BAIXO com rolagem suave */}
                     {isServiceDropdownOpen && (
-                      <div className="absolute left-0 right-0 top-full z-40 mt-2 overflow-hidden rounded-2xl border border-[#EFD9CE] bg-white shadow-xl animate-fadeIn">
-                        <div className="flex items-center justify-between border-b border-[#EFD9CE]/60 bg-[#FBF7F4] px-4 py-2 text-[0.7rem] text-[#82706A]">
+                      <div className="absolute left-0 right-0 top-full z-40 mt-2 overflow-hidden rounded-2xl border border-[#F1D6DC] bg-white shadow-xl animate-fadeIn">
+                        <div className="flex items-center justify-between border-b border-[#F1D6DC]/60 bg-[#FAF0F3] px-4 py-2 text-[0.7rem] text-[#8C6E78]">
                           <span>{STUDIO_SERVICES.length} Serviços no catálogo</span>
-                          <span className="flex items-center gap-1 font-medium text-[#8A4F34]">
+                          <span className="flex items-center gap-1 font-medium text-[#A8445B]">
                             <span>Role para baixo</span>
                             <span>↓</span>
                           </span>
@@ -658,7 +650,7 @@ export default function HorariosClient({
                             return (
                               <div key={category} className="space-y-1.5 pt-1 first:pt-0">
                                 {/* Título de Categoria em fluxo normal (SEM sticky para não sobrepor nenhum item) */}
-                                <div className="rounded-lg bg-[#FBF1EC] px-3 py-1.5 text-[0.68rem] font-bold uppercase tracking-wider text-[#8A4F34]">
+                                <div className="rounded-lg bg-[#FAF0F3] px-3 py-1.5 text-[0.68rem] font-bold uppercase tracking-wider text-[#A8445B]">
                                   {category}
                                 </div>
 
@@ -698,8 +690,8 @@ export default function HorariosClient({
                                         }}
                                         className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition-all text-left ${
                                           isSelected
-                                            ? "bg-[#B06A47] text-white font-semibold shadow-xs"
-                                            : "text-[#241A16] hover:bg-[#F3DFD4] hover:text-[#8A4F34]"
+                                            ? "bg-[#C05C74] text-white font-semibold shadow-xs"
+                                            : "text-[#241A16] hover:bg-[#F9E4E8] hover:text-[#A8445B]"
                                         }`}
                                       >
                                         <span className="font-medium text-xs sm:text-sm pr-2">
@@ -711,7 +703,7 @@ export default function HorariosClient({
                                           className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${
                                             isSelected
                                               ? "bg-white/20 text-white"
-                                              : "bg-[#F3DFD4] text-[#8A4F34] border border-[#EFD9CE]"
+                                              : "bg-[#F9E4E8] text-[#A8445B] border border-[#F1D6DC]"
                                           }`}
                                         >
                                           {srv.durationLabel}
@@ -731,8 +723,8 @@ export default function HorariosClient({
 
                 {/* 3. RESUMO CONTEXTUAL & DESCRIÇÃO BREVE (COM HORÁRIO DE INÍCIO E TÉRMINO) */}
                 {selectedTime && selectedService && (
-                  <div className="rounded-2xl border border-[#B06A47]/40 bg-white p-5 shadow-sm animate-fadeIn">
-                    <span className="text-[0.68rem] font-bold uppercase tracking-wider text-[#8A4F34]">
+                  <div className="rounded-2xl border border-[#C05C74]/40 bg-white p-5 shadow-sm animate-fadeIn">
+                    <span className="text-[0.68rem] font-bold uppercase tracking-wider text-[#A8445B]">
                       Resumo da sua solicitação
                     </span>
 
@@ -741,12 +733,12 @@ export default function HorariosClient({
                       <strong>{selectedService.name}</strong>?
                     </p>
 
-                    <div className="mt-3.5 rounded-xl bg-[#FBF1EC] p-3.5 border border-[#EFD9CE]">
-                      <div className="flex items-center justify-between text-xs text-[#6A574E]">
+                    <div className="mt-3.5 rounded-xl bg-[#FAF0F3] p-3.5 border border-[#F1D6DC]">
+                      <div className="flex items-center justify-between text-xs text-[#73565F]">
                         <span>🕒 <strong>Início:</strong> {selectedTime}</span>
                         <span>🏁 <strong>Término previsto:</strong> {endTime}</span>
                       </div>
-                      <div className="mt-2 flex items-center justify-between text-xs border-t border-[#EFD9CE]/70 pt-2 text-[#82706A]">
+                      <div className="mt-2 flex items-center justify-between text-xs border-t border-[#F1D6DC]/70 pt-2 text-[#8C6E78]">
                         <span>⏳ Duração estimada: <strong>{selectedService.durationLabel}</strong></span>
                       </div>
                     </div>
@@ -758,28 +750,24 @@ export default function HorariosClient({
           </div>
 
           {/* Botão de Agendamento pelo WhatsApp */}
-          <div className="mt-5 border-t border-[#EFD9CE] pt-4">
+          <div className="mt-5 border-t border-[#F1D6DC] pt-4">
             {selectedTime && selectedService ? (
               <a
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#B06A47] px-6 py-4 text-center font-medium text-[#FFF6F0] shadow-lg shadow-[#B06A47]/20 transition-all hover:bg-[#8A4F34] hover:shadow-xl hover:-translate-y-0.5"
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#C05C74] px-6 py-4 text-center font-medium text-[#FFF6F0] shadow-lg shadow-[#C05C74]/20 transition-all hover:bg-[#A8445B] hover:shadow-xl hover:-translate-y-0.5"
               >
                 <span>Sim, finalizar atendimento</span>
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
               </a>
             ) : (
-              <div className="rounded-2xl bg-white/60 p-4 text-center text-xs text-[#82706A]">
+              <div className="rounded-2xl bg-white/60 p-4 text-center text-xs text-[#8C6E78]">
                 {!selectedTime
                   ? "Escolha um horário livre no menu acima para começar."
                   : "Agora selecione o serviço desejado para liberar o botão de agendamento."}
               </div>
             )}
-
-            <p className="mt-3 text-center text-[0.72rem] text-[#82706A]">
-              📍 Av. Ipiranga, 877 — República (a 5 min do Metrô República)
-            </p>
           </div>
 
         </div>

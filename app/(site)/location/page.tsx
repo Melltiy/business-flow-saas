@@ -13,34 +13,34 @@ export default function Localizacao() {
   return (
     <section className="mx-auto max-w-6xl px-6 py-16 md:py-24">
 
-      <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#B06A47]">Localização</span>
+      <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#C05C74]">Localização</span>
       <h1 className="mt-3 font-serif text-3xl text-[#241A16] md:text-4xl">Como chegar ao studio</h1>
-      <p className="mt-4 max-w-xl text-[#6A574E]">O atendimento é exclusivo com hora marcada, uma cliente por vez. Se você já tem horário agendado, confira as orientações de endereço e chegue com alguns minutinhos de antecedência.</p>
+      <p className="mt-4 max-w-xl text-[#73565F]">O atendimento é exclusivo com hora marcada, uma cliente por vez. Se você já tem horário agendado, confira as orientações de endereço e chegue com alguns minutinhos de antecedência.</p>
 
       <div className="mt-12 grid gap-10 md:grid-cols-2">
 
         <div className="flex flex-col gap-8 md:pt-8">
 
           <div>
-            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-[#B06A47]">Endereço</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-[#C05C74]">Endereço</h2>
             <p className="mt-3 text-lg leading-relaxed text-[#241A16]">
               Edifício Jardins Prime<br />
               Alameda dos Jardins, 450 — Sala 42<br />
               São Paulo — SP
             </p>
-            <p className="mt-2 text-sm text-[#82706A]">
+            <p className="mt-2 text-sm text-[#8C6E78]">
               📍 Apenas 5 minutos a pé da estação de metrô.<br />
               Edifício com recepção, segurança e estacionamento conveniado.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <a href={MAPS} target="_blank" rel="noopener noreferrer" className="rounded-full bg-[#B06A47] px-6 py-3 text-sm font-medium text-[#FFF6F0] transition-colors hover:bg-[#8A4F34]">Ver no mapa</a>
+            <a href={MAPS} target="_blank" rel="noopener noreferrer" className="rounded-full bg-[#C05C74] px-6 py-3 text-sm font-medium text-[#FFF6F0] transition-colors hover:bg-[#A8445B]">Ver no mapa</a>
           </div>
 
         </div>
 
-        <div className="relative aspect-[4/5] overflow-hidden rounded-3xl shadow-md border border-[#EFD9CE] md:aspect-auto md:min-h-[480px]">
+        <div className="relative aspect-[4/5] overflow-hidden rounded-3xl shadow-md border border-[#F1D6DC] md:aspect-auto md:min-h-[480px]">
           <Image
             src="/studio-ambience.jpg"
             alt="Ambiente acolhedor e sala de atendimento do Aura Studio"
@@ -52,8 +52,8 @@ export default function Localizacao() {
 
       </div>
 
-                    <div id="redes" className="mt-16 scroll-mt-[140px] border-t border-[#EFD9CE] pt-10">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-[#B06A47]">Acompanhe o dia a dia do studio</h2>
+      <div id="redes" className="mt-16 scroll-mt-[140px] border-t border-[#F1D6DC] pt-10">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-[#C05C74]">Acompanhe o dia a dia do studio</h2>
 
         <div className="mt-5 flex items-center">
           <a
@@ -61,9 +61,9 @@ export default function Localizacao() {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Instagram @auralashstudio"
-            className="inline-flex items-center gap-2.5 rounded-full border border-[#EFD9CE] bg-[#FBF1EC] px-4 py-2 text-sm font-medium text-[#241A16] transition-colors hover:border-[#B06A47] hover:bg-[#F3DFD4] hover:text-[#8A4F34]"
+            className="inline-flex items-center gap-2.5 rounded-full border border-[#F1D6DC] bg-[#FAF0F3] px-4 py-2 text-sm font-medium text-[#241A16] transition-colors hover:border-[#C05C74] hover:bg-[#F9E4E8] hover:text-[#A8445B]"
           >
-            <svg className="h-5 w-5 text-[#B06A47]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <svg className="h-5 w-5 text-[#C05C74]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <rect x="3" y="3" width="18" height="18" rx="5" />
               <circle cx="12" cy="12" r="4" />
               <circle cx="17.3" cy="6.7" r="1.1" fill="currentColor" stroke="none" />
