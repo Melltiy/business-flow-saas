@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🚀 Service Business Platform - Modular SaaS
 
-## Getting Started
+Plataforma web modular desenvolvida em **Next.js (App Router)** e **TypeScript**, projetada para atender microempreendedores e profissionais autônomos na digitalização de seus negócios, catálogo de serviços e automação de agendamentos.
 
-First, run the development server:
+A arquitetura foi estruturada no modelo *white-label*, permitindo fácil personalização de identidade visual, serviços ofertados, regras de atendimento e canais de contato conforme o segmento do empreendedor.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+---
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 💼 Recursos Principais
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+* **Portal Público (Conversão & Atendimento):**
+  * Vitrine digital personalizável para apresentação de serviços, pacotes, promoções e localização.
+  * Fluxo de agendamento online com cálculo automatizado de intervalos e validação de disponibilidade em tempo real.
+  * Canal direto para captação de leads, dúvidas e feedbacks de clientes.
+* **Painel Administrativo (Gestão Operacional):**
+  * Acesso restrito e autenticação segura via Supabase Auth.
+  * Gestão de grade de horários, bloqueios de agenda e controle de atendimentos.
+  * Automação de processamento de agenda e suporte operacional integrado via Inteligência Artificial (Google Gemini API).
+* **Confiabilidade & Qualidade:**
+  * Suíte de testes automatizados (unitários e de integração) cobrindo regras de agendamento, autenticação, intervalo de horários e persistência no banco.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+### 🛠️ Tecnologias Utilizadas
 
-To learn more about Next.js, take a look at the following resources:
+* **Frontend & Framework:** Next.js (App Router) | React | TypeScript | Tailwind CSS
+* **Backend:** Next.js Server Actions | Node.js
+* **Banco de Dados & Autenticação:** Supabase (PostgreSQL & Supabase Auth)
+* **Inteligência Artificial:** Google Gemini API
+* **Testes & Tipagem:** Vitest / Jest | TypeScript Strict Mode
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 🏛️ Estrutura do Projeto
 
-## Deploy on Vercel
+* `app/(site)`: Interface pública adaptável ao cliente final (apresentação de serviços, tabela de preços e fluxo de agendamento).
+* `app/admin`: Módulo de gestão administrativa e controle de agenda.
+* `lib/`: Lógica central de negócio, validações de data/horário, integrações de APIs e suíte de testes.
+* `supabase/`: Modelagem relacional, tabelas e políticas de segurança por linha (RLS).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
